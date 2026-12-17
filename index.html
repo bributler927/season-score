@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>162: A Season Sonified</title>
+<meta name="claude:search" content="An interactive tool that turns a baseball team's week of games into generative music and a synced visualizer, right in the browser. Edit the games (dates, scores, extra innings) and press play to hear wins and losses become major/minor chords, tempo and instrument layers. Dark, night-game scoreboard look with a canvas visualizer that pulses and darkens through losing streaks. Also called a baseball sonifier or season-to-sound tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toastMsg"></span></div>
+
+<header class="hero">
+  <div class="eyebrow">162: A Season Sonified &middot; prototype</div>
+  <h1>A week of baseball, turned into music.</h1>
+  <p class="subtitle">Wins become major chords, losses turn minor and darken with every game you lose in a row, and tempo tracks how close each game was. Right now it's playing <b id="subtitleTeam">the Atlanta Braves</b>, <b id="subtitleRange">Aug 7&ndash;12, 2026</b> &mdash; edit the games below to hear a different stretch.</p>
+</header>
+
+<div class="wrap">
+
+  <section>
+    <h2 class="section-title">Listen</h2>
+    <p class="section-intro">Press play. The visualizer, the scoreboard below and the music are all reading from the same schedule, so what you see is what you're hearing.</p>
+    <div class="source-chip" id="sourceChip"></div>
+
+    <div class="stage">
+      <canvas id="viz" width="1200" height="300" role="img" aria-label="Generative visualizer reacting to the current game's mood, tempo and win/loss streak"></canvas>
+      <div class="stage-readout">
+        <div class="readout-main">
+          <div class="score" id="hudScore">&mdash;</div>
+          <div class="matchup" id="hudMatchup">press play</div>
+        </div>
+        <div class="readout-stats">
+          <div class="mode-pill major" id="hudMode">&mdash;</div>
+          <div id="hudTempo">&mdash; bpm</div>
+        </div>
+      </div>
+      <div class="transport">
+        <button class="transport-btn" id="playBtn" aria-label="Play">&#9658;</button>
+        <div class="scrub-wrap">
+          <div class="scrub" id="scrub" role="slider" aria-label="Seek" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="scrub-playhead" id="playhead" style="left:0%"></div>
+          </div>
+        </div>
+        <div class="time-label" id="timeLabel">0:00 / 0:00</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">The week, game by game</h2>
+    <p class="section-intro">Click any game to jump the player there. The gold ring marks whichever game is currently sounding.</p>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section>
+    <h2 class="section-title">Tune the mapping</h2>
+    <p class="section-intro">These two dials control the translation from box score to sound. Changing them reschedules the piece &mdash; press play again after adjusting.</p>
+    <div class="slider-row" style="margin-bottom:26px;">
+      <label for="presetSelect">Instrument preset</label>
+      <select id="presetSelect"></select>
+      <div class="slider-note" id="presetNote">&nbsp;</div>
+    </div>
+    <div class="tune-grid">
+      <div>
+        <div class="slider-row">
+          <label for="sens">Tempo sensitivity <span class="val" id="sensVal">9</span></label>
+          <input type="range" id="sens" min="3" max="18" step="1" value="9">
+          <div class="slider-note">How hard run differential pushes tempo. Low: every game feels about the same speed. High: blowouts sprint, nail-biters crawl.</div>
+        </div>
+        <div class="slider-row">
+          <label for="thresh">Darkness threshold <span class="val" id="threshVal">2</span></label>
+          <input type="range" id="thresh" min="1" max="4" step="1" value="2">
+          <div class="slider-note">How many straight losses before the harmony drops into the deepest, most dissonant minor chords instead of plain minor.</div>
+        </div>
+        <button class="regen-btn" id="regenBtn">&#8635; Regenerate melody</button>
+      </div>
+      <dl class="legend">
+        <dt>Mode</dt>
+        <dd>Win &rarr; major. Loss &rarr; minor, going more remote the longer the skid.</dd>
+        <dt>Tempo</dt>
+        <dd>Set by run differential, not by win/loss &mdash; a close win can be slower than a lopsided loss.</dd>
+        <dt>Density</dt>
+        <dd>Each game inside a win streak adds an instrument layer; losing streaks strip the chords down to bare root and fifth.</dd>
+        <dt>Extra innings</dt>
+        <dd>Extra frames just play as additional inning-measures, same as any other inning &mdash; the game ends whenever the real line score does.</dd>
+        <dt>Key</dt>
+        <dd>Each game is also transposed to one of 7 keys by its outcome and stakes &mdash; see the scoreboard cards and the README.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">Build the week</h2>
+    <p class="section-intro">Browse the Braves' real August against a calendar, or switch to Custom to hand-build any week &mdash; your own team, a hypothetical streak, whatever you want to hear.</p>
+
+    <div class="tabs" role="tablist" aria-label="Week source">
+      <button class="tab-btn active" id="tabBtnCalendar" role="tab" aria-selected="true" aria-controls="panelCalendar" type="button">Calendar</button>
+      <button class="tab-btn" id="tabBtnCustom" role="tab" aria-selected="false" aria-controls="panelCustom" type="button">Custom</button>
+    </div>
+
+    <div id="panelCalendar" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnCalendar">
+      <p class="section-intro">Every day the Braves played in August 2026 carries a small badge in the corner &mdash; the team they played, ringed gold for a win or crimson for a loss, with a dot marking an away game. Click any day to sonify the 7 days starting there.</p>
+      <div class="cal-wrap">
+        <div class="cal-head">
+          <div class="cal-title">August 2026</div>
+          <div class="cal-head-right">
+            <label for="teamSelect" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Team</label>
+            <select id="teamSelect"></select>
+          </div>
+        </div>
+        <div class="cal-weekdays">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span><span class="dot w"></span>Win</span>
+          <span><span class="dot l"></span>Loss</span>
+          <span>&#9675; top-left &middot; away game</span>
+        </div>
+        <div class="synthetic-note" id="syntheticNote" hidden>
+          <span class="dot2"></span>
+          <span>This team's schedule is reconstructed (not live data) &mdash; only the Braves' August is pulled from real box scores. See the README for details.</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="panelCustom" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnCustom" hidden>
+      <p class="section-intro">This list is yours &mdash; it's separate from the calendar above. Add rows, delete them, rename the opponent, or pull in whatever week is currently playing as a starting point. Nothing plays until you hit Apply.</p>
+
+      <div class="team-name-row">
+        <label for="teamName">Team name</label>
+        <input type="text" id="teamName" value="Atlanta Braves">
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table class="editor-table">
+          <thead>
+            <tr>
+              <th>Date</th><th>Opponent</th><th>Runs for</th><th>Runs against</th><th>Extras</th><th>Playoff</th><th>Elim.</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="editorBody"></tbody>
+        </table>
+      </div>
+
+      <div class="editor-actions">
+        <button class="ghost-btn" id="addRowBtn">+ Add game</button>
+        <button class="regen-btn" id="applyBtn">Apply changes</button>
+        <button class="ghost-btn" id="loadCurrentBtn">Load current week</button>
+        <button class="ghost-btn" id="clearAllBtn">Clear all</button>
+      </div>
+      <p class="section-intro" style="margin-top:10px;">Mark a game "Playoff" to raise the stakes, and "Elim." if it's a win-or-go-home game &mdash; both shift which key the game lands in (see "Tune the mapping" below).</p>
+    </div>
+  </section>
+
+  <footer>a rough sketch &mdash; synthesized in your browser, nothing uploaded or saved anywhere</footer>
+</div>
+
+<script src="js/app.js"></script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

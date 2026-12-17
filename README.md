@@ -1,9 +1,19 @@
 # 162: A Season Sonified
 
-A browser-based tool that turns a baseball team's games into generative music and a synced visualizer — built as one self-contained HTML page (Web Audio API + Canvas, no build step, no external audio libraries).
+A browser-based tool that turns a baseball team's games into generative music and a synced visualizer — Web Audio API + Canvas, no build step, no framework, no external audio libraries.
 
 **Live page:** https://claude.ai/artifact/8upMAP95qckSC1t75Wgqz7
-**Entry point:** `index.html` (all CSS/JS inline, single file)
+
+## File layout
+
+```
+index.html       markup + <head> only
+css/styles.css   all styles
+js/app.js        the whole application (one IIFE, organized into the sections below)
+README.md        this file
+```
+
+Originally a single file with everything inline; split into the above once the project outgrew that (see the Changelog's "Project structure" entry). `index.html` loads the other two by relative path — supported natively by how this page is published, no build step involved. `js/app.js` is organized top-to-bottom as: team/season data → music-theory constants and per-game key selection → schedule builder (`buildSchedule`) → audio engine and instrument presets → UI rendering (calendar, scoreboard, HUD, visualizer) → event wiring → init. The mandatory inline snapshot script at the very end of `index.html`'s `<body>` (form-field persistence across republishes) has to stay inline and untouched — it's boilerplate the hosting platform requires, not app code.
 
 > This README is maintained alongside the code. Whenever the page is changed through Claude, this file is updated in the same pass — see the Changelog at the bottom.
 
@@ -97,7 +107,7 @@ A preset is a per-bus-type table of waveform, filter, chorus-detune amount, and 
 
 Two of these (marching band, radio) needed more than a filter/wave swap: a shared white-noise buffer (`noiseBuffer`, built once in `ensureCtx`) backs the drumline's snare hits (`scheduleNoiseBurst`) and the radio preset's background static, and the steel drum preset introduces a second gain-envelope shape (`preset.pluck`) alongside the original held-sustain one.
 
-## Where things live in `index.html`
+## Where things live in `js/app.js`
 
 | Concern | Function(s) |
 |---|---|
@@ -161,5 +171,8 @@ Previously every game, every team, every week was anchored on the same root (C) 
 **v10 — Instrument presets**
 Added a dropdown that swaps the whole piece's timbre on top of the existing notes/rhythm/key — Original (the launch mix), Ballpark Organ (Hammond/Wurlitzer tone + Leslie-speaker vibrato LFO), Charge! Fanfare (brassy sawtooth stabs), and Scoreboard Chiptune (8-bit square waves). `scheduleNote`, `waveFor`, and `busFilterFor` now read from whichever preset is active instead of hardcoded values; switching mid-playback re-triggers from the current position so the new instrument is heard immediately.
 
-**v11 — Three more presets, plus a regenerate-melody toast (current)**
+**v11 — Three more presets, plus a regenerate-melody toast**
 Added AM Radio Broadcast (narrow broadcast-band filtering + a continuous static bed from a new shared noise buffer), Marching Band/Drumline (bass events synthesize as a kick drum, crash/stinger events as noise-burst snare hits, via the same noise buffer), and Steel Drum/Tropical (a new "pluck" envelope shape — fast attack, exponential ring-down — instead of the held sustain every other preset uses). Also added a toast popup (`showToast`) confirming when "Regenerate melody" has finished reshuffling, since that action doesn't otherwise visibly change anything on the page.
+
+**v12 — Project structure: split into index.html / css / js (current)**
+Everything used to live inline in one ~2,100-line HTML file. Split it into `index.html` (markup + `<head>` only), `css/styles.css` (all styles), and `js/app.js` (the full application, same code, no logic changes) — this page's hosting supports loading a page's own files by relative path, so this needed no build step and no behavior changed. Re-verified every major feature (team switcher, all 7 instrument presets, per-game keys, the regen toast) headlessly post-split with zero console errors and zero failed asset requests before publishing. The mandatory inline snapshot script stays inline in `index.html`, as the platform requires.
