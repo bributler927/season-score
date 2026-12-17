@@ -12,16 +12,21 @@ A browser-based tool that turns a baseball team's games into generative music an
 ## What it does
 
 - **Listen** — play/pause/scrub a generated piece. A canvas visualizer and a live HUD (score, inning, "leading / trailing / tied", walk-off calls) read from the exact same schedule driving the audio, so nothing is pre-rendered.
-- **Calendar tab** — the Atlanta Braves' real August 2026 schedule. Click any day to sonify the 7 days starting there; each day carries a small team-colored badge (win = teal ring, loss = crimson ring, dot = away game).
+- **Calendar tab** — pick any of the 30 MLB teams from the dropdown in the calendar header; its August 2026 schedule loads instantly. Click any day to sonify the 7 days starting there; each day carries a small team-colored badge (win = teal ring, loss = crimson ring, dot = away game).
 - **Custom tab** — an independent, hand-editable week. Add/remove games, rename opponents, toggle extra innings, pull in whatever's currently playing as a starting point, or clear it and build from scratch. Doesn't touch the calendar's data.
 - **Tune the mapping** — two sliders (tempo sensitivity; how many straight losses before harmony drops into the deepest minor) plus a melody-reseed button.
 
 ## Data
 
-- `SEASON_GAMES` — the Braves' August 2026 schedule and results, sourced from Baseball-Reference's team schedule and box-score pages.
-- Six games (**Aug 7–12**) carry **real inning-by-inning line scores** and a `walkOffFor` flag, pulled directly from Baseball-Reference box scores and cross-checked against ESPN/CBS Sports game recaps.
-- Every other date in August has only a final score (no play-by-play was pulled for the full month). Its inning-by-inning "story" is reconstructed by a seeded, deterministic function (`syntheticInnings`) that distributes the known final runs across 9 innings. **This is a plausible sketch, not a record of what actually happened inning-to-inning**, for any date outside Aug 7–12.
+- `BRAVES_SEASON_GAMES` — the Braves' real August 2026 schedule and results, sourced from Baseball-Reference's team schedule and box-score pages. This is the **only** team backed by real data.
+- Six Braves games (**Aug 7–12**) carry **real inning-by-inning line scores** and a `walkOffFor` flag, pulled directly from Baseball-Reference box scores and cross-checked against ESPN/CBS Sports game recaps.
+- Every other Braves date in August has only a final score (no play-by-play was pulled for the full month). Its inning-by-inning "story" is reconstructed by a seeded, deterministic function (`syntheticInnings`) that distributes the known final runs across 9 innings. **This is a plausible sketch, not a record of what actually happened inning-to-inning**, for any date outside Aug 7–12.
+- **All 29 other teams** get a full August schedule from `generateSyntheticSeason(abbr)`: a seeded, deterministic generator that rotates opponents in 2–3 game series, alternates home/away, and invents plausible scores. It is **not pulled from any real source** — picking a team other than the Braves shows a visible "reconstructed, not live data" note under the calendar for exactly this reason. The schedule is stable (same seed → same season every time) but entirely synthetic.
 - Games built in the **Custom** tab always use the synthetic reconstruction, seeded by date + opponent + score, so a given entry plays the same way every time until you edit it.
+
+### Why there's no live API
+
+The page is published as a self-contained artifact that runs in a sandboxed browser frame — by design, that sandbox blocks `fetch`/`XMLHttpRequest`/`WebSocket` to any host other than the page's own origin. That means the page itself can never reach a live baseball-stats API, no matter how it's wired up; "constantly up to date" isn't something client-side code running here can do on its own. The only way real data gets into this project is Claude pulling it (via its own tools, during a chat like this one) and baking it into the code as a new release — which is exactly how the Braves' Aug 7–12 data got in. If you want another team's real schedule, ask for it by name and it can be fetched and added the same way.
 
 ## How the sound is built
 
@@ -51,7 +56,10 @@ Each game becomes one measure per inning (not a fixed block), so the music track
 
 | Concern | Function(s) |
 |---|---|
-| Season data, team colors | `SEASON_GAMES`, `TEAM_META`, `gamesByIso` |
+| Team list, colors, full names | `TEAMS_LIST`, `TEAM_META`, `TEAM_FULLNAME` |
+| Season data (active team) | `SEASON_GAMES`, `gamesByIso`, `currentTeamAbbr` (swapped by `switchTeam`) |
+| Braves' real schedule | `BRAVES_SEASON_GAMES` |
+| Synthetic schedule for any other team | `generateSyntheticSeason`, `getSeasonFor`, `seasonCache` |
 | Real vs. reconstructed per-inning data | `getInnings`, `syntheticInnings`, `hashSeed` |
 | Win/loss streaks across the week | `deriveGames` |
 | Mode/chord/scale selection by live lead state | `chordPoolForLead`, `scaleForLead` |
@@ -59,14 +67,15 @@ Each game becomes one measure per inning (not a fixed block), so the music track
 | Web Audio synthesis (oscillators, filters, envelopes) | `scheduleNote`, `busFilterFor`, `waveFor`, `playFrom` |
 | Visualizer (canvas, reacts to inning state + live audio analyser) | `drawFrame`, `currentRange` |
 | HUD / scoreboard / scrub bar | `renderHUD`, `renderBoard`, `renderScrubSegments` |
-| Calendar tab | `renderCalendar`, `selectWeek` |
+| Calendar tab, team dropdown | `renderCalendar`, `selectWeek`, `switchTeam` |
 | Custom tab | `renderEditor`, `readEditorIntoGames` |
 
 ## Known limitations
 
 - Instruments are simple Web Audio oscillators through basic filters (sine/triangle/sawtooth/square) — a mapping sketch, not a finished mix.
 - Only Aug 7–12 has verified real inning-by-inning data and a confirmed walk-off; extra-innings flags for other August dates default to off since that detail wasn't pulled from the source.
-- Only August 2026 is loaded for the calendar; other months/teams aren't wired up (use the Custom tab for anything else).
+- Only August 2026 is loaded for the calendar; other months aren't wired up (use the Custom tab for anything else).
+- Of the 30 MLB teams in the dropdown, only the Braves have a real schedule; every other team's games are synthetic (see "Why there's no live API" above) — the page cannot fetch live data for them no matter which team is picked.
 
 ---
 
@@ -84,5 +93,8 @@ Added the August 2026 Braves calendar with team badges; replaced the static exam
 **v4 — Tabs: Calendar vs. Custom**
 Split "pick a real week" from "build any week by hand" into two tabs with independent state; added the "now sonifying" source chip.
 
-**v5 — Per-inning story (current)**
+**v5 — Per-inning story**
 Real inning-by-inning line scores for Aug 7–12 (incl. the confirmed Aug 7 walk-off loss); synthetic per-inning reconstruction for every other date; music now reflects live lead changes, ties and walk-offs within a game, not just the final score. Added research citations above.
+
+**v6 — Team switcher (current)**
+Added a 30-team dropdown to the calendar header. The Braves keep their real pulled schedule; every other team gets a full August schedule from a new seeded `generateSyntheticSeason` generator (stable but synthetic), with an on-page note flagging it as reconstructed, not live. Documented the sandbox constraint that rules out a true live API feed from inside the page.
