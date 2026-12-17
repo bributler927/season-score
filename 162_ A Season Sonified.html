@@ -258,6 +258,13 @@
     color:var(--muted-dim);
   }
   .gcard .gextra{color:var(--gold);}
+  .gcard .gkey{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    color:var(--muted-dim);
+    margin-top:4px;
+    opacity:.85;
+  }
 
   /* ---------- Tuning controls ---------- */
   .tune-grid{
@@ -376,7 +383,7 @@
     align-items:center;
     gap:8px;
   }
-  #teamSelect{
+  #teamSelect, #presetSelect{
     font-family:'IBM Plex Mono', monospace;
     font-size:11.5px;
     color:var(--text);
@@ -387,10 +394,11 @@
     cursor:pointer;
     max-width:210px;
   }
-  #teamSelect:focus{
+  #teamSelect:focus, #presetSelect:focus{
     outline:2px solid var(--teal);
     outline-offset:1px;
   }
+  #presetSelect{ margin-top:6px; display:block; }
   .synthetic-note{
     font-family:'IBM Plex Mono', monospace;
     font-size:10.5px;
@@ -557,9 +565,42 @@
     position:absolute;width:1px;height:1px;padding:0;margin:-1px;
     overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
   }
+
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:28px;
+    transform:translate(-50%, 12px);
+    background:var(--surface2);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    padding:11px 18px;
+    border-radius:9px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;
+    z-index:50;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .toast.show{
+    opacity:1;
+    transform:translate(-50%, 0);
+  }
+  .toast .toast-dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--teal);
+    flex:none;
+  }
 </style>
 </head>
 <body>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toastMsg"></span></div>
 
 <header class="hero">
   <div class="eyebrow">162: A Season Sonified &middot; prototype</div>
@@ -607,6 +648,11 @@
   <section>
     <h2 class="section-title">Tune the mapping</h2>
     <p class="section-intro">These two dials control the translation from box score to sound. Changing them reschedules the piece &mdash; press play again after adjusting.</p>
+    <div class="slider-row" style="margin-bottom:26px;">
+      <label for="presetSelect">Instrument preset</label>
+      <select id="presetSelect"></select>
+      <div class="slider-note" id="presetNote">&nbsp;</div>
+    </div>
     <div class="tune-grid">
       <div>
         <div class="slider-row">
@@ -629,7 +675,9 @@
         <dt>Density</dt>
         <dd>Each game inside a win streak adds an instrument layer; losing streaks strip the chords down to bare root and fifth.</dd>
         <dt>Extra innings</dt>
-        <dd>A slowed, suspended "held breath" bar is appended after the game, before play moves on.</dd>
+        <dd>Extra frames just play as additional inning-measures, same as any other inning &mdash; the game ends whenever the real line score does.</dd>
+        <dt>Key</dt>
+        <dd>Each game is also transposed to one of 7 keys by its outcome and stakes &mdash; see the scoreboard cards and the README.</dd>
       </dl>
     </div>
   </section>
@@ -681,7 +729,7 @@
         <table class="editor-table">
           <thead>
             <tr>
-              <th>Date</th><th>Opponent</th><th>Runs for</th><th>Runs against</th><th>Extras</th><th></th>
+              <th>Date</th><th>Opponent</th><th>Runs for</th><th>Runs against</th><th>Extras</th><th>Playoff</th><th>Elim.</th><th></th>
             </tr>
           </thead>
           <tbody id="editorBody"></tbody>
@@ -694,6 +742,7 @@
         <button class="ghost-btn" id="loadCurrentBtn">Load current week</button>
         <button class="ghost-btn" id="clearAllBtn">Clear all</button>
       </div>
+      <p class="section-intro" style="margin-top:10px;">Mark a game "Playoff" to raise the stakes, and "Elim." if it's a win-or-go-home game &mdash; both shift which key the game lands in (see "Tune the mapping" below).</p>
     </div>
   </section>
 
@@ -912,11 +961,17 @@
   const CHORDS_MAJOR      = [[0,4,7],[5,9,12],[7,11,14],[0,4,7]];
   const CHORDS_MINOR      = [[0,3,7],[5,8,12],[7,10,14],[0,3,7]];
   const CHORDS_MINOR_DEEP = [[0,3,7],[8,12,15],[1,5,8],[0,3,7]];
-  const CHORD_SUSPENDED   = [0,5,7];
   const SCALE_MAJOR       = [0,2,4,5,7,9,11];
   const SCALE_MINOR       = [0,2,3,5,7,8,10];
   const SCALE_MINOR_DEEP  = [0,1,3,5,7,8,10];
   const SCALE_SUSPENDED   = [0,2,5,7,9]; // no 3rd: deliberately mode-ambiguous, for ties
+  // A small sus-chord progression built on the first four degrees of
+  // SCALE_SUSPENDED (0,2,5,7) \u2014 every tone is diatonic to the scale above,
+  // so it moves (like a real progression) while staying mode-ambiguous.
+  // A tie streak cycles through this the same way a lead/trail streak
+  // cycles through CHORDS_MAJOR/CHORDS_MINOR, instead of sitting on one
+  // static chord for as long as the tie holds.
+  const CHORDS_SUSPENDED  = [[0,5,7],[2,7,9],[5,9,12],[7,12,14]];
 
   // Per-moment (not just per-game) mode/chord choice: who's ahead right
   // now decides major vs. minor, the way Eerola, Friberg & Bresin (2013,
@@ -938,6 +993,72 @@
   }
   function tempoFor(g, k){
     return Math.max(60, Math.min(150, 68 + g.runDiff * k));
+  }
+
+  // ======================================================================
+  // Per-game key: WHICH root a game is transposed to, chosen by that
+  // game's outcome, its place in the team's current streak, a simple
+  // stand-in for playoff stakes, and (for Custom-tab games only) explicit
+  // playoff/elimination flags. This sits on top of the per-inning mode
+  // engine above \u2014 it doesn't change when a game goes major/minor/tied,
+  // only which pitch everything is built around, the way a composer
+  // might set a whole piece in D vs. F rather than changing its harmony.
+  //
+  // The mood words are Christian Friedrich Daniel Schubart's key-character
+  // descriptions (Ideen zu einer Aesthetik der Tonkunst, 1806, as
+  // translated by musicologist Rita Steblin \u2014 the standard modern academic
+  // source on this 18th-century aesthetic tradition; see e.g.
+  // https://wmich.edu/mus-theo/courses/keys.html for a compiled table).
+  // Worth being honest about what kind of claim this is: unlike the
+  // mode/tempo/register cues elsewhere in this file (Eerola, Friberg &
+  // Bresin 2013), which were tested on listeners, "a given absolute key
+  // has an inherent character" is a historical/cultural convention from
+  // Schubart's era, not a perceptual finding \u2014 Steblin's own book frames
+  // it as period aesthetics tied partly to 18th-century tuning practice.
+  // It's used here as a considered creative choice, not a scientific claim.
+  const KEY_TRIUMPH     = { name:"D major",     offset: 2, mood:"\u201cthe key of triumph, of Hallelujahs, of war-cries, of victory-rejoicing\u201d" };
+  const KEY_HOPEFUL      = { name:"A major",     offset:-3, mood:"\u201cdeclarations of innocent love, satisfaction with one\u2019s state of affairs\u201d" };
+  const KEY_CONTENT      = { name:"C major",     offset: 0, mood:"\u201cinnocence, simplicity, na\u00efvety, children\u2019s talk\u201d" };
+  const KEY_DISAPPOINTED = { name:"E minor",     offset: 4, mood:"\u201cna\u00efve, womanly innocent declaration of love, lament without grumbling\u201d" };
+  const KEY_FRUSTRATED   = { name:"G minor",     offset:-5, mood:"\u201cdiscontent, uneasiness, worry about a failed scheme\u201d" };
+  const KEY_HOPELESS     = { name:"F minor",     offset: 5, mood:"\u201cdeep depression, funereal lament, groans of misery and longing for the grave\u201d" };
+  const KEY_DEVASTATING  = { name:"E\u266d minor",  offset: 3, mood:"\u201cfeelings of the anxiety of the soul\u2019s deepest distress, of brooding despair\u201d" };
+
+  // "Playoff chances" proxy: there's no real standings/magic-number feed
+  // here, so this is a deliberately simple stand-in \u2014 this team's own
+  // cumulative win% across whatever full season is currently loaded,
+  // in games strictly before this one. "In the hunt" = hovering near
+  // .500, where a single game plausibly swings a race either way.
+  function seasonContentionBefore(g){
+    const pool = (g.iso && gamesByIso.has(g.iso)) ? SEASON_GAMES : null;
+    if (!pool) return 0.5;
+    const before = pool.filter(x => x.iso < g.iso);
+    if (!before.length) return 0.5;
+    const w = before.filter(x => x.rf > x.ra).length;
+    return w / before.length;
+  }
+
+  function keyForGame(g, settings){
+    const win = g.result === "W";
+    const pct = seasonContentionBefore(g);
+    const inHunt = pct >= 0.40 && pct <= 0.60;
+
+    if (g.isPlayoff && g.isElimination){
+      // Going down in an elimination game is categorically heavier than
+      // any regular-season skid; winning one to survive is the biggest
+      // high there is \u2014 both outrank the usual streak-based scoring.
+      return win ? KEY_TRIUMPH : KEY_DEVASTATING;
+    }
+    if (win){
+      if (g.isPlayoff || g.winStreak >= settings.streakThreshold) return KEY_TRIUMPH;
+      if (inHunt || g.winStreak >= 2) return KEY_HOPEFUL;
+      return KEY_CONTENT;
+    } else {
+      if (g.isPlayoff) return KEY_DEVASTATING; // any playoff loss cuts deeper, elimination or not
+      if (g.lossStreak >= settings.streakThreshold) return KEY_HOPELESS;
+      if (inHunt) return KEY_FRUSTRATED;
+      return KEY_DISAPPOINTED;
+    }
   }
   function freqOf(semitoneFromC4){
     // C4 = MIDI 60; A4 = MIDI 69 = 440Hz
@@ -987,6 +1108,12 @@
       const innings = getInnings(g);
       const n = innings.us.length;
 
+      // This game's key: a constant root transposition applied to every
+      // event below, chosen once per game from its outcome/streak/stakes.
+      const key = keyForGame(g, settings);
+      const keyOffset = key.offset;
+      function pushEv(e){ events.push({...e, semi: e.semi + keyOffset}); }
+
       let pos = Math.floor(rng() * SCALE_MAJOR.length);
       let mostRecentLeader = null;   // 'us' | 'opp' | null — for lead-change detection
       let leadStreak = 0;            // consecutive innings the current leader (or tie) has held
@@ -1024,32 +1151,44 @@
           const hitChord = forUs ? [0,4,7,12] : [0,3,6,10];
           const octave = forUs ? 12 : -12;
           hitChord.forEach(iv => {
-            events.push({start:hitAt, end:mend, semi:iv+octave, type: forUs ? "pad2" : "pad", gain: forUs ? 0.5 : 0.42});
+            pushEv({start:hitAt, end:mend, semi:iv+octave, type: forUs ? "pad2" : "pad", gain: forUs ? 0.5 : 0.42});
           });
-          events.push({start:hitAt, end:mend, semi:octave-12, type:"bass", gain:0.55});
-          events.push({start:hitAt, end:hitAt+0.22, semi:(forUs?24:-4), type:"crash", gain:0.55});
-          events.push({start:hitAt+0.1, end:hitAt+0.3, semi:(forUs?31: -8), type:"stinger", gain:0.45});
+          pushEv({start:hitAt, end:mend, semi:octave-12, type:"bass", gain:0.55});
+          pushEv({start:hitAt, end:hitAt+0.22, semi:(forUs?24:-4), type:"crash", gain:0.55});
+          pushEv({start:hitAt+0.1, end:hitAt+0.3, semi:(forUs?31: -8), type:"stinger", gain:0.45});
         } else if (isTie){
           // Ambiguous, suspended harmony + a sustained low drone: "ambiguity
           // through harmony" and "drones... convey space and ambiguity" are
-          // both named techniques for unresolved tension.
-          events.push({start:mstart, end:mend, semi:-12, type:"bass", gain:0.30});
-          CHORD_SUSPENDED.forEach(iv => {
-            events.push({start:mstart, end:mend, semi:iv, type:"pad", gain:0.17});
+          // both named techniques for unresolved tension. But a tie now gets
+          // an actual progression \u2014 the chord advances through CHORDS_SUSPENDED
+          // once per inning the tie holds, the same way a lead/trail streak
+          // advances through its own chord pool, so a long tie still moves
+          // somewhere instead of sitting on one frozen (and clashing) chord.
+          const chordIdx = leadStreak % CHORDS_SUSPENDED.length;
+          const chord = CHORDS_SUSPENDED[chordIdx];
+          pushEv({start:mstart, end:mend, semi:chord[0]-12, type:"bass", gain:0.30});
+          chord.forEach(iv => {
+            pushEv({start:mstart, end:mend, semi:iv, type:"pad", gain:0.17});
           });
-          // the longer the tie holds, the more a dissonant layer creeps in
-          // (Herrmann-style layering of a static chord toward dissonance)
-          if (tiedStreak >= 2){
-            events.push({start:mstart, end:mend, semi:6, type:"pad2", gain:Math.min(0.22, 0.08*tiedStreak)});
+          // the longer the tie holds, a consonant shimmer layer grows richer
+          // (an added color tone a chord-tone octave up, not a clashing
+          // half-step) so sustained tension reads as "rich," not "mashed"
+          if (leadStreak >= 1){
+            pushEv({start:mstart, end:mend, semi:chord[1]+12, type:"pad2", gain:Math.min(0.20, 0.07 + 0.025*tiedStreak)});
           }
           const nNotes = Math.max(2, Math.min(5, usR + oppR + 2));
           const step = measureSeconds / nNotes;
+          // nudge the wandering melody position toward this inning's chord
+          // root (one step at a time, not a hard snap) so the tune still
+          // flows with the progression instead of drifting independently
+          if (pos < chordIdx) pos++;
+          else if (pos > chordIdx) pos--;
           for (let i=0;i<nNotes;i++){
             const choices = [-1,0,0,1];
             pos += choices[Math.floor(rng()*choices.length)];
             pos = Math.max(0, Math.min(scale.length-1, pos));
             const ns = mstart + i*step;
-            events.push({start:ns, end:ns+step*0.7, semi:scale[pos], type:"mel", gain:0.22});
+            pushEv({start:ns, end:ns+step*0.7, semi:scale[pos], type:"mel", gain:0.22});
           }
         } else {
           const pool = chordPoolForLead(leadNow, marginDepth, settings.streakThreshold);
@@ -1064,15 +1203,15 @@
           // et al. — and clipped shorter, like a nervous, cut-off pulse.
           const bassOct = deepTrail ? -24 : -12;
           if (trailing && leadStreak >= settings.streakThreshold){
-            events.push({start:mstart, end:mstart+measureSeconds/2, semi:root+bassOct, type:"bass", gain:0.5});
+            pushEv({start:mstart, end:mstart+measureSeconds/2, semi:root+bassOct, type:"bass", gain:0.5});
           } else {
-            events.push({start:mstart, end:mend, semi:root+bassOct, type:"bass", gain:0.62});
+            pushEv({start:mstart, end:mend, semi:root+bassOct, type:"bass", gain:0.62});
           }
 
           const padIntervals = (!trailing || leadStreak === 0) ? chord : [chord[0], chord[2]];
           const padGain = !trailing ? 0.30 : 0.20;
           padIntervals.forEach(iv => {
-            events.push({start:mstart, end:mend, semi:iv, type:"pad", gain:padGain});
+            pushEv({start:mstart, end:mend, semi:iv, type:"pad", gain:padGain});
           });
 
           // melody density follows what happened THIS inning, not the whole
@@ -1089,14 +1228,14 @@
             const dur = step * 0.82;
             const ns = mstart + i*step;
             const vel = Math.min(0.55, 0.30 + usR*0.06 + oppR*0.02);
-            events.push({start:ns, end:ns+dur, semi:pitch, type:"mel", gain:vel});
+            pushEv({start:ns, end:ns+dur, semi:pitch, type:"mel", gain:vel});
           }
 
           if (!trailing && leadStreak >= 1){
-            events.push({start:mstart, end:mend, semi:chord[1]+12, type:"pad2", gain:0.16});
+            pushEv({start:mstart, end:mend, semi:chord[1]+12, type:"pad2", gain:0.16});
           }
           if (!trailing && leadStreak >= 2){
-            events.push({start:mstart, end:mend, semi:chord[0]+12, type:"lead2", gain:0.18});
+            pushEv({start:mstart, end:mend, semi:chord[0]+12, type:"lead2", gain:0.18});
           }
         }
 
@@ -1105,7 +1244,7 @@
         // jump-scare "stingers").
         if (isLeadChange && mostRecentLeader !== null){
           const stingChord = leadNow === "us" ? CHORDS_MAJOR[0] : CHORDS_MINOR_DEEP[1];
-          events.push({start:mstart, end:mstart+0.16, semi:stingChord[0]+24, type:"stinger", gain:0.4});
+          pushEv({start:mstart, end:mstart+0.16, semi:stingChord[0]+24, type:"stinger", gain:0.4});
         }
         if (!isTie) mostRecentLeader = leadNow;
 
@@ -1123,6 +1262,7 @@
         winStreak:g.winStreak, lossStreak:g.lossStreak, extras:g.extras,
         deep, bpm, start:gameStart, end:t,
         suspRange:null, innings:inningRanges, synthetic:!!innings.synthetic,
+        keyName:key.name, keyMood:key.mood,
       });
     });
 
@@ -1141,6 +1281,7 @@
   let isPlaying = false;
   let rafId = null;
   let schedule = buildSchedule(games, settings);
+  let noiseBuffer = null;     // shared white-noise buffer: radio static, snare/crash bursts
 
   function ensureCtx(){
     if (!audioCtx){
@@ -1151,65 +1292,243 @@
       analyser.fftSize = 256;
       masterGain.connect(analyser);
       analyser.connect(audioCtx.destination);
+
+      const len = audioCtx.sampleRate * 2; // 2s loopable white noise
+      noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i=0;i<len;i++) data[i] = Math.random()*2 - 1;
     }
   }
 
+  // A short filtered burst of the shared noise buffer \u2014 used for the
+  // marching-band preset's snare-ish crash/stinger hits and could be reused
+  // for any other noise-based percussion later.
+  function scheduleNoiseBurst(start, dur, gain, filterType, filterFreq, q){
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(gain, start);
+    g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+    const f = audioCtx.createBiquadFilter();
+    f.type = filterType; f.frequency.value = filterFreq;
+    if (q != null) f.Q.value = q;
+    src.connect(f); f.connect(g); g.connect(masterGain);
+    src.start(start);
+    src.stop(start + dur + 0.05);
+    activeNodes.push(src, g, f);
+  }
+
+  // ======================================================================
+  // Instrument presets \u2014 pick the waveform/filter/detune/vibrato per bus
+  // type (bass/pad/pad2/lead2/stinger/crash/mel). Switching a preset never
+  // touches buildSchedule's events (the notes, rhythm and key stay
+  // identical) \u2014 only the timbre they're rendered with changes, so you can
+  // swap instruments on a piece you already like without rebuilding it.
+  // ======================================================================
+  const PRESETS = {
+    original: {
+      label: "Original",
+      description: "The default synth pad/bass/melody mix this project launched with.",
+      wave: { bass:"triangle", pad:"sine", pad2:"sawtooth", lead2:"sawtooth", stinger:"sawtooth", crash:"square", mel:"triangle" },
+      filter: {
+        pad:{type:"lowpass",freq:2200}, pad2:{type:"lowpass",freq:1500},
+        lead2:{type:"bandpass",freq:950,q:1.1}, bass:{type:"lowpass",freq:650},
+        stinger:{type:"highpass",freq:1400}, crash:{type:"bandpass",freq:1800,q:0.7},
+        mel:{type:"lowpass",freq:4200},
+      },
+      detune: 6, vibratoHz: 0, vibratoDepth: 0,
+    },
+    organ: {
+      label: "Ballpark Organ",
+      description: "A Hammond/Wurlitzer-style stadium organ, Leslie-speaker wobble included \u2014 the sound behind every between-innings charge and \u201cCharge!\u201d hit.",
+      wave: { bass:"sine", pad:"sine", pad2:"sine", lead2:"square", stinger:"square", crash:"square", mel:"sine" },
+      filter: {
+        pad:{type:"lowpass",freq:3200}, pad2:{type:"lowpass",freq:2600},
+        lead2:{type:"bandpass",freq:1200,q:1.4}, bass:{type:"lowpass",freq:500},
+        stinger:{type:"highpass",freq:900}, crash:{type:"bandpass",freq:1600,q:0.8},
+        mel:{type:"lowpass",freq:4000},
+      },
+      detune: 4, vibratoHz: 5.5, vibratoDepth: 5,
+    },
+    brass: {
+      label: "Charge! Fanfare",
+      description: "Bright, brassy stabs \u2014 the trumpet fanfare that cues a stadium's \u201cCharge!\u201d chant.",
+      wave: { bass:"sawtooth", pad:"sawtooth", pad2:"sawtooth", lead2:"sawtooth", stinger:"sawtooth", crash:"square", mel:"sawtooth" },
+      filter: {
+        pad:{type:"lowpass",freq:2600}, pad2:{type:"bandpass",freq:1800,q:1.0},
+        lead2:{type:"bandpass",freq:1500,q:1.3}, bass:{type:"lowpass",freq:800},
+        stinger:{type:"highpass",freq:1200}, crash:{type:"bandpass",freq:2000,q:0.6},
+        mel:{type:"lowpass",freq:5200},
+      },
+      detune: 8, vibratoHz: 0, vibratoDepth: 0,
+    },
+    chiptune: {
+      label: "Scoreboard Chiptune",
+      description: "Square/pulse 8-bit bleeps \u2014 like the old electromechanical outfield scoreboard running its home-run animation.",
+      wave: { bass:"square", pad:"square", pad2:"square", lead2:"square", stinger:"square", crash:"square", mel:"square" },
+      filter: {
+        pad:{type:"lowpass",freq:2600}, pad2:{type:"lowpass",freq:2000},
+        lead2:{type:"bandpass",freq:1300,q:2.0}, bass:{type:"lowpass",freq:900},
+        stinger:{type:"highpass",freq:1600}, crash:{type:"bandpass",freq:2200,q:1.2},
+        mel:{type:"lowpass",freq:5000},
+      },
+      detune: 0, vibratoHz: 0, vibratoDepth: 0,
+    },
+    radio: {
+      label: "AM Radio Broadcast",
+      description: "Narrow, crackly broadcast-band filtering plus a soft static bed \u2014 like catching the game over AM in the car.",
+      wave: { bass:"triangle", pad:"sine", pad2:"triangle", lead2:"square", stinger:"square", crash:"square", mel:"triangle" },
+      // Real AM radio reproduces roughly 300Hz\u20133kHz \u2014 everything here is
+      // squeezed into that same narrow window, which is what actually reads
+      // as "radio," more than any particular waveform choice.
+      filter: {
+        pad:{type:"bandpass",freq:1400,q:0.9}, pad2:{type:"bandpass",freq:1100,q:1.0},
+        lead2:{type:"bandpass",freq:1600,q:1.4}, bass:{type:"bandpass",freq:500,q:0.8},
+        stinger:{type:"bandpass",freq:2200,q:1.3}, crash:{type:"bandpass",freq:1800,q:0.9},
+        mel:{type:"bandpass",freq:1500,q:0.9},
+      },
+      detune: 3, vibratoHz: 0, vibratoDepth: 0,
+      staticHiss: 0.02, // persistent background noise bed gain while this preset plays
+    },
+    marching: {
+      label: "Marching Band / Drumline",
+      description: "Brass melody over an actual kick-and-snare drumline \u2014 the halftime-show sound, not just a louder synth.",
+      wave: { pad:"sawtooth", pad2:"sawtooth", lead2:"sawtooth", mel:"sawtooth", bass:"sine", stinger:"square", crash:"square" },
+      filter: {
+        pad:{type:"lowpass",freq:2600}, pad2:{type:"bandpass",freq:1800,q:1.0},
+        lead2:{type:"bandpass",freq:1500,q:1.3}, bass:{type:"lowpass",freq:200},
+        stinger:{type:"highpass",freq:1800}, crash:{type:"bandpass",freq:2200,q:0.9},
+        mel:{type:"lowpass",freq:5200},
+      },
+      detune: 8, vibratoHz: 0, vibratoDepth: 0,
+      percussion: true, // bass renders as a kick drum, crash/stinger as snare noise bursts
+    },
+    steeldrum: {
+      label: "Steel Drum / Tropical",
+      description: "Mallet-struck steelpan \u2014 a fast ping and a long, slightly inharmonic ring instead of a held pad, concourse-music style.",
+      wave: { bass:"sine", pad:"sine", pad2:"triangle", lead2:"triangle", stinger:"triangle", crash:"triangle", mel:"triangle" },
+      filter: {
+        pad:{type:"bandpass",freq:2600,q:2.2}, pad2:{type:"bandpass",freq:2000,q:2.0},
+        lead2:{type:"bandpass",freq:1800,q:1.6}, bass:{type:"bandpass",freq:900,q:1.8},
+        stinger:{type:"highpass",freq:1400}, crash:{type:"bandpass",freq:2400,q:1.0},
+        mel:{type:"bandpass",freq:2200,q:1.8},
+      },
+      detune: 14, vibratoHz: 0, vibratoDepth: 0,
+      pluck: true, // bell-like decay instead of a held sustain, for sustained layers
+    },
+  };
+  let currentPreset = "original";
+  function activePreset(){ return PRESETS[currentPreset] || PRESETS.original; }
+
   function busFilterFor(type){
     const f = audioCtx.createBiquadFilter();
-    if (type === "pad"){ f.type = "lowpass"; f.frequency.value = 2200; }
-    else if (type === "pad2"){ f.type = "lowpass"; f.frequency.value = 1500; }
-    else if (type === "lead2"){ f.type = "bandpass"; f.frequency.value = 950; f.Q.value = 1.1; }
-    else if (type === "bass"){ f.type = "lowpass"; f.frequency.value = 650; }
-    else if (type === "stinger"){ f.type = "highpass"; f.frequency.value = 1400; }
-    else if (type === "crash"){ f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = 0.7; }
-    else { f.type = "lowpass"; f.frequency.value = 4200; }
+    const spec = activePreset().filter[type] || { type:"lowpass", freq:4200 };
+    f.type = spec.type;
+    f.frequency.value = spec.freq;
+    if (spec.q != null) f.Q.value = spec.q;
     return f;
   }
   function waveFor(type){
-    if (type === "bass") return "triangle";
-    if (type === "pad") return "sine";
-    if (type === "pad2") return "sawtooth";
-    if (type === "lead2") return "sawtooth";
-    if (type === "stinger") return "sawtooth";
-    if (type === "crash") return "square";
-    return "triangle"; // melody
+    return activePreset().wave[type] || "triangle";
   }
 
   function scheduleNote(ev, baseTime){
     const start = baseTime + ev.start;
     const end = baseTime + ev.end;
+    const dur = end - start;
+    const preset = activePreset();
+
+    // Marching-band preset: bass renders as an actual kick drum (a fast
+    // pitch-down sweep, not a held tone at ev.semi) and crash/stinger
+    // render as noise-burst snare hits, instead of the usual oscillators.
+    if (preset.percussion && ev.type === "bass"){
+      const kdur = Math.min(0.22, dur);
+      const kosc = audioCtx.createOscillator();
+      kosc.type = "sine";
+      kosc.frequency.setValueAtTime(150, start);
+      kosc.frequency.exponentialRampToValueAtTime(45, start + kdur*0.85);
+      const kgain = audioCtx.createGain();
+      kgain.gain.setValueAtTime(Math.min(0.9, ev.gain*1.3), start);
+      kgain.gain.exponentialRampToValueAtTime(0.001, start + kdur);
+      kosc.connect(kgain); kgain.connect(masterGain);
+      kosc.start(start);
+      kosc.stop(start + kdur + 0.05);
+      activeNodes.push(kosc, kgain);
+      return;
+    }
+    if (preset.percussion && (ev.type === "crash" || ev.type === "stinger")){
+      const sdur = ev.type === "crash" ? 0.18 : 0.12;
+      const sfreq = ev.type === "crash" ? 2400 : 3200;
+      scheduleNoiseBurst(start, sdur, Math.min(0.6, ev.gain*1.1), "bandpass", sfreq, 0.8);
+      return;
+    }
+
     const osc = audioCtx.createOscillator();
     osc.type = waveFor(ev.type);
     osc.frequency.value = freqOf(ev.semi + (ev.type === "pad" ? 0 : 0));
 
+    // Sustained harmonic layers (pad/pad2/bass) ring past the barline and
+    // crossfade into the next inning's chord instead of hard-cutting to
+    // silence exactly on the downbeat \u2014 that hard cut, repeated every
+    // inning, is what read as a jarring transition rather than one phrase
+    // flowing into the next. Percussive layers (melody, stinger, crash)
+    // keep their original short, crisp envelope.
+    const sustained = (ev.type === "pad" || ev.type === "pad2" || ev.type === "bass");
+    const attack  = sustained ? Math.min(0.18, dur*0.35) : Math.min(0.03, dur*0.3);
+    const tail    = sustained ? Math.min(0.32, dur*0.4)  : Math.min(0.12, dur*0.3);
+    const stopAt  = sustained ? end + tail : end;
+    const preRelease = sustained ? end : Math.max(start+attack, end-tail);
+
     const gainNode = audioCtx.createGain();
-    const attack = Math.min(0.03, (end-start)*0.3);
-    const release = Math.min(0.12, (end-start)*0.3);
-    gainNode.gain.setValueAtTime(0, start);
-    gainNode.gain.linearRampToValueAtTime(ev.gain, start + attack);
-    const sustainEnd = Math.max(start+attack, end-release);
-    gainNode.gain.setValueAtTime(ev.gain, sustainEnd);
-    gainNode.gain.linearRampToValueAtTime(0, end);
+    if (preset.pluck && sustained){
+      // Steel-drum preset: a mallet strike, not a held pad \u2014 fast attack,
+      // then an immediate exponential ring-down instead of a flat sustain.
+      const pluckAttack = Math.min(0.02, dur*0.1);
+      gainNode.gain.setValueAtTime(0.0001, start);
+      gainNode.gain.linearRampToValueAtTime(ev.gain, start + pluckAttack);
+      gainNode.gain.exponentialRampToValueAtTime(Math.max(0.0008, ev.gain*0.05), stopAt);
+    } else {
+      gainNode.gain.setValueAtTime(0, start);
+      gainNode.gain.linearRampToValueAtTime(ev.gain, start + attack);
+      gainNode.gain.setValueAtTime(ev.gain, preRelease);
+      gainNode.gain.linearRampToValueAtTime(0, stopAt);
+    }
 
     const filt = busFilterFor(ev.type);
     osc.connect(filt);
     filt.connect(gainNode);
     gainNode.connect(masterGain);
 
-    // a touch of detune/chorus on pads for warmth
-    if (ev.type === "pad" || ev.type === "pad2"){
+    // a touch of detune/chorus on pads for warmth (amount set per preset)
+    if ((ev.type === "pad" || ev.type === "pad2") && preset.detune > 0){
       const osc2 = audioCtx.createOscillator();
       osc2.type = osc.type;
       osc2.frequency.value = osc.frequency.value;
-      osc2.detune.value = 6;
+      osc2.detune.value = preset.detune;
       osc2.connect(filt);
       osc2.start(start);
-      osc2.stop(end + 0.05);
+      osc2.stop(stopAt + 0.05);
       activeNodes.push(osc2);
     }
 
+    // Leslie-speaker-style vibrato (organ preset): a slow LFO modulating
+    // pitch, applied to the sustained harmonic layers where it actually
+    // reads as "organ" rather than muddying short percussive hits.
+    if (preset.vibratoHz > 0 && (ev.type === "pad" || ev.type === "pad2" || ev.type === "bass" || ev.type === "mel")){
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.value = preset.vibratoHz;
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = preset.vibratoDepth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.detune);
+      lfo.start(start);
+      lfo.stop(stopAt + 0.05);
+      activeNodes.push(lfo, lfoGain);
+    }
+
     osc.start(start);
-    osc.stop(end + 0.05);
+    osc.stop(stopAt + 0.05);
     activeNodes.push(osc, gainNode, filt);
   }
 
@@ -1229,6 +1548,22 @@
         scheduleNote(shifted, base);
       }
     });
+    // AM-radio preset: a persistent background static bed under the whole
+    // piece, not a per-note effect \u2014 runs until the next stopAll() (pause,
+    // seek, or a different preset taking over).
+    const preset = activePreset();
+    if (preset.staticHiss){
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      const g = audioCtx.createGain();
+      g.gain.value = preset.staticHiss;
+      const f = audioCtx.createBiquadFilter();
+      f.type = "bandpass"; f.frequency.value = 1500; f.Q.value = 0.6;
+      src.connect(f); f.connect(g); g.connect(masterGain);
+      src.start(base);
+      activeNodes.push(src, g, f);
+    }
     playStartCtxTime = base;
     playOffset = offsetSeconds;
     isPlaying = true;
@@ -1266,6 +1601,18 @@
   const hudMatchup = document.getElementById("hudMatchup");
   const hudMode = document.getElementById("hudMode");
   const hudTempo = document.getElementById("hudTempo");
+  const toastEl = document.getElementById("toast");
+  const toastMsgEl = document.getElementById("toastMsg");
+  let toastTimer = null;
+  function showToast(message){
+    toastMsgEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  }
+
+  const presetSelect = document.getElementById("presetSelect");
+  const presetNote = document.getElementById("presetNote");
   const sens = document.getElementById("sens");
   const sensVal = document.getElementById("sensVal");
   const thresh = document.getElementById("thresh");
@@ -1336,7 +1683,8 @@
         '<div class="gopp">' + r.opp + '</div>' +
         '<div class="gscore">' + r.rf + '&ndash;' + r.ra + '</div>' +
         '<div class="gtag">' + (r.result === "W" ? "W" : "L") + ' &middot; ' +
-          (r.result === "W" ? ("win streak " + r.winStreak) : ("loss streak " + r.lossStreak)) + '</div>';
+          (r.result === "W" ? ("win streak " + r.winStreak) : ("loss streak " + r.lossStreak)) + '</div>' +
+        '<div class="gkey" title="' + r.keyMood.replace(/"/g, "&quot;") + '">Key: ' + r.keyName + '</div>';
       card.addEventListener("click", () => { playFrom(r.start); });
       board.appendChild(card);
     });
@@ -1374,7 +1722,7 @@
         momentLabel += inning.walkOffFor === "us" ? " \u00b7 walk-off!" : " \u00b7 walk-off loss";
       }
     }
-    hudMatchup.textContent = r.date + " " + r.opp + momentLabel;
+    hudMatchup.textContent = r.date + " " + r.opp + momentLabel + " \u00b7 " + r.keyName;
 
     const pillClass = leadNow === "tie" ? "tie" : (leadNow === "us" ? "major" : "minor");
     hudMode.className = "mode-pill " + pillClass;
@@ -1555,6 +1903,26 @@
   regenBtn.addEventListener("click", () => {
     settings.seed = Math.floor(Math.random()*100000);
     rebuildAll(false);
+    showToast("Melody regenerated \u2014 press play to hear it.");
+  });
+
+  Object.keys(PRESETS).forEach(key => {
+    const opt = document.createElement("option");
+    opt.value = key;
+    opt.textContent = PRESETS[key].label;
+    presetSelect.appendChild(opt);
+  });
+  presetSelect.value = currentPreset;
+  presetNote.textContent = PRESETS[currentPreset].description;
+  presetSelect.addEventListener("change", () => {
+    currentPreset = presetSelect.value;
+    presetNote.textContent = PRESETS[currentPreset].description;
+    // The schedule (notes/rhythm/key) is untouched \u2014 only re-trigger
+    // playback so the new instrument is audible right away, picking up
+    // exactly where playback already was.
+    const wasPlaying = isPlaying;
+    const elapsed = getElapsed();
+    if (wasPlaying) playFrom(elapsed);
   });
 
   // ---- source chip ----
@@ -1575,6 +1943,8 @@
         '<td><input type="number" id="g' + i + '-rf" value="' + g.rf + '" min="0"></td>' +
         '<td><input type="number" id="g' + i + '-ra" value="' + g.ra + '" min="0"></td>' +
         '<td class="extras-cell"><input type="checkbox" id="g' + i + '-ex" ' + (g.extras ? "checked":"") + '></td>' +
+        '<td class="extras-cell"><input type="checkbox" id="g' + i + '-po" ' + (g.isPlayoff ? "checked":"") + '></td>' +
+        '<td class="extras-cell"><input type="checkbox" id="g' + i + '-el" ' + (g.isElimination ? "checked":"") + '></td>' +
         '<td><button class="rm-btn" aria-label="Remove game" data-idx="' + i + '">&times;</button></td>';
       editorBody.appendChild(tr);
     });
@@ -1594,6 +1964,8 @@
       rf: Number(document.getElementById("g"+i+"-rf").value) || 0,
       ra: Number(document.getElementById("g"+i+"-ra").value) || 0,
       extras: document.getElementById("g"+i+"-ex").checked,
+      isPlayoff: document.getElementById("g"+i+"-po").checked,
+      isElimination: document.getElementById("g"+i+"-el").checked,
     }));
     games = customGames.map(g => ({...g}));
     teamName = teamNameInput.value || teamName;
@@ -1605,7 +1977,7 @@
   }
 
   addRowBtn.addEventListener("click", () => {
-    customGames.push({ date:"", opp:"", rf:0, ra:0, extras:false });
+    customGames.push({ date:"", opp:"", rf:0, ra:0, extras:false, isPlayoff:false, isElimination:false });
     renderEditor();
   });
   applyBtn.addEventListener("click", () => {
