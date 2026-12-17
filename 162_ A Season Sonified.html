@@ -138,6 +138,7 @@
   }
   .mode-pill.major{color:var(--win);border-color:color-mix(in srgb, var(--win) 50%, transparent);}
   .mode-pill.minor{color:var(--loss);border-color:color-mix(in srgb, var(--loss) 50%, transparent);}
+  .mode-pill.tie{color:var(--gold);border-color:color-mix(in srgb, var(--gold) 50%, transparent);}
 
   .transport{
     display:flex;
@@ -181,6 +182,18 @@
   .scrub-seg.minor{background:color-mix(in srgb, var(--loss) 34%, var(--surface3));}
   .scrub-seg.deep{background:color-mix(in srgb, var(--loss) 55%, #000);}
   .scrub-seg.susp{background:repeating-linear-gradient(45deg, var(--surface3), var(--surface3) 4px, var(--bg) 4px, var(--bg) 8px);}
+  .scrub-tick{
+    position:absolute;
+    top:0; bottom:0;
+    width:2px;
+    background:rgba(255,255,255,.4);
+    pointer-events:none;
+  }
+  .scrub-tick.walkoff{
+    width:3px;
+    background:var(--gold);
+    box-shadow:0 0 6px var(--gold);
+  }
   .scrub-playhead{
     position:absolute;top:0;bottom:0;width:2px;
     background:var(--text);
@@ -294,6 +307,202 @@
   .legend dt:first-child{margin-top:0;}
   .legend dd{margin:3px 0 0;}
 
+  /* ---------- Source chip ---------- */
+  .source-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    background:var(--surface2);
+    border:1px solid var(--line);
+    border-radius:100px;
+    padding:6px 13px;
+    margin-bottom:22px;
+  }
+  .source-chip .dot{width:7px;height:7px;border-radius:50%;background:var(--gold);flex:none;}
+  .source-chip b{color:var(--text);font-weight:600;}
+
+  /* ---------- Tabs ---------- */
+  .tabs{
+    display:flex;
+    gap:22px;
+    border-bottom:1px solid var(--line);
+    margin-bottom:22px;
+  }
+  .tab-btn{
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    padding:0 2px 12px;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    margin-bottom:-1px;
+  }
+  .tab-btn:hover{color:var(--text);}
+  .tab-btn.active{color:var(--text);border-bottom-color:var(--gold);}
+  .tab-panel[hidden]{display:none;}
+
+  /* ---------- Calendar ---------- */
+  .cal-wrap{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:18px 20px 20px;
+  }
+  .cal-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:14px;
+  }
+  .cal-head .cal-title{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:17px;
+  }
+  .cal-head .cal-hint{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--muted);
+  }
+  .cal-head-right{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  #teamSelect{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--text);
+    background:var(--surface2);
+    border:1px solid var(--line);
+    border-radius:7px;
+    padding:5px 8px;
+    cursor:pointer;
+    max-width:210px;
+  }
+  #teamSelect:focus{
+    outline:2px solid var(--teal);
+    outline-offset:1px;
+  }
+  .synthetic-note{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    color:var(--muted-dim);
+    margin-top:8px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .synthetic-note[hidden]{ display:none; }
+  .synthetic-note .dot2{
+    width:6px; height:6px; border-radius:50%;
+    background:var(--crimson);
+    flex:none;
+  }
+  .cal-weekdays, .cal-grid{
+    display:grid;
+    grid-template-columns:repeat(7, 1fr);
+    gap:6px;
+  }
+  .cal-weekdays{
+    margin-bottom:6px;
+  }
+  .cal-weekdays span{
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:var(--muted-dim);
+  }
+  .cal-day{
+    position:relative;
+    aspect-ratio:1/1;
+    background:var(--surface2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    cursor:pointer;
+    padding:6px;
+    display:flex;
+    align-items:flex-start;
+    color:var(--text);
+    transition:border-color .12s ease, background .12s ease, transform .1s ease;
+  }
+  .cal-day:hover{border-color:var(--gold);}
+  .cal-day:active{transform:scale(.96);}
+  .cal-day.empty{
+    background:transparent;
+    border-color:transparent;
+    cursor:default;
+    pointer-events:none;
+  }
+  .cal-day .daynum{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+  }
+  .cal-day.selected{
+    background:color-mix(in srgb, var(--gold) 16%, var(--surface2));
+    border-color:color-mix(in srgb, var(--gold) 55%, var(--line));
+  }
+  .cal-day.selected .daynum{color:var(--text);}
+  .cal-day.selected-start{
+    border-color:var(--gold);
+    border-width:2px;
+    box-shadow:0 0 0 1px var(--gold) inset;
+  }
+  .cal-badge{
+    position:absolute;
+    right:5px;
+    bottom:5px;
+    min-width:22px;
+    height:18px;
+    padding:0 4px;
+    border-radius:5px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9.5px;
+    font-weight:600;
+    letter-spacing:.01em;
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    line-height:1;
+  }
+  .cal-badge.result-w{box-shadow:0 0 0 1.5px var(--teal);}
+  .cal-badge.result-l{box-shadow:0 0 0 1.5px var(--crimson);}
+  .cal-badge .away-mark{
+    position:absolute;
+    top:-5px;left:-5px;
+    width:10px;height:10px;
+    border-radius:50%;
+    background:var(--bg);
+    border:1px solid var(--muted-dim);
+    font-size:7px;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted);
+  }
+  .cal-legend{
+    display:flex;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-top:14px;
+    font-size:12px;
+    color:var(--muted);
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .cal-legend span{display:inline-flex;align-items:center;gap:6px;}
+  .cal-legend .dot{width:9px;height:9px;border-radius:50%;}
+  .cal-legend .dot.w{box-shadow:0 0 0 1.5px var(--teal);}
+  .cal-legend .dot.l{box-shadow:0 0 0 1.5px var(--crimson);}
+
   /* ---------- Editor ---------- */
   .team-name-row{
     display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap;
@@ -363,6 +572,7 @@
   <section>
     <h2 class="section-title">Listen</h2>
     <p class="section-intro">Press play. The visualizer, the scoreboard below and the music are all reading from the same schedule, so what you see is what you're hearing.</p>
+    <div class="source-chip" id="sourceChip"></div>
 
     <div class="stage">
       <canvas id="viz" width="1200" height="300" role="img" aria-label="Generative visualizer reacting to the current game's mood, tempo and win/loss streak"></canvas>
@@ -425,29 +635,65 @@
   </section>
 
   <section>
-    <h2 class="section-title">Edit the games</h2>
-    <p class="section-intro">Swap in any team's week. Win/loss, streaks, run differential and tempo are all recalculated from these scores.</p>
+    <h2 class="section-title">Build the week</h2>
+    <p class="section-intro">Browse the Braves' real August against a calendar, or switch to Custom to hand-build any week &mdash; your own team, a hypothetical streak, whatever you want to hear.</p>
 
-    <div class="team-name-row">
-      <label for="teamName">Team name</label>
-      <input type="text" id="teamName" value="Atlanta Braves">
+    <div class="tabs" role="tablist" aria-label="Week source">
+      <button class="tab-btn active" id="tabBtnCalendar" role="tab" aria-selected="true" aria-controls="panelCalendar" type="button">Calendar</button>
+      <button class="tab-btn" id="tabBtnCustom" role="tab" aria-selected="false" aria-controls="panelCustom" type="button">Custom</button>
     </div>
 
-    <div style="overflow-x:auto;">
-      <table class="editor-table">
-        <thead>
-          <tr>
-            <th>Date</th><th>Opponent</th><th>Runs for</th><th>Runs against</th><th>Extras</th><th></th>
-          </tr>
-        </thead>
-        <tbody id="editorBody"></tbody>
-      </table>
+    <div id="panelCalendar" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnCalendar">
+      <p class="section-intro">Every day the Braves played in August 2026 carries a small badge in the corner &mdash; the team they played, ringed gold for a win or crimson for a loss, with a dot marking an away game. Click any day to sonify the 7 days starting there.</p>
+      <div class="cal-wrap">
+        <div class="cal-head">
+          <div class="cal-title">August 2026</div>
+          <div class="cal-head-right">
+            <label for="teamSelect" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Team</label>
+            <select id="teamSelect"></select>
+          </div>
+        </div>
+        <div class="cal-weekdays">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span><span class="dot w"></span>Win</span>
+          <span><span class="dot l"></span>Loss</span>
+          <span>&#9675; top-left &middot; away game</span>
+        </div>
+        <div class="synthetic-note" id="syntheticNote" hidden>
+          <span class="dot2"></span>
+          <span>This team's schedule is reconstructed (not live data) &mdash; only the Braves' August is pulled from real box scores. See the README for details.</span>
+        </div>
+      </div>
     </div>
 
-    <div class="editor-actions">
-      <button class="ghost-btn" id="addRowBtn">+ Add game</button>
-      <button class="regen-btn" id="applyBtn">Apply changes</button>
-      <button class="ghost-btn" id="loadExampleBtn">Load Braves Aug 7&ndash;12 example</button>
+    <div id="panelCustom" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnCustom" hidden>
+      <p class="section-intro">This list is yours &mdash; it's separate from the calendar above. Add rows, delete them, rename the opponent, or pull in whatever week is currently playing as a starting point. Nothing plays until you hit Apply.</p>
+
+      <div class="team-name-row">
+        <label for="teamName">Team name</label>
+        <input type="text" id="teamName" value="Atlanta Braves">
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table class="editor-table">
+          <thead>
+            <tr>
+              <th>Date</th><th>Opponent</th><th>Runs for</th><th>Runs against</th><th>Extras</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="editorBody"></tbody>
+        </table>
+      </div>
+
+      <div class="editor-actions">
+        <button class="ghost-btn" id="addRowBtn">+ Add game</button>
+        <button class="regen-btn" id="applyBtn">Apply changes</button>
+        <button class="ghost-btn" id="loadCurrentBtn">Load current week</button>
+        <button class="ghost-btn" id="clearAllBtn">Clear all</button>
+      </div>
     </div>
   </section>
 
@@ -459,9 +705,196 @@
   "use strict";
 
   // ======================================================================
-  // Default dataset: Atlanta Braves, Aug 7-12 2026
+  // All 30 MLB teams &mdash; abbreviation, full name, badge color
   // ======================================================================
-  const DEFAULT_GAMES = [
+  const TEAMS_LIST = [
+    { abbr:"ARI", name:"Arizona Diamondbacks",  color:"#a71930" },
+    { abbr:"ATL", name:"Atlanta Braves",         color:"#13274f" },
+    { abbr:"BAL", name:"Baltimore Orioles",      color:"#df4601" },
+    { abbr:"BOS", name:"Boston Red Sox",         color:"#bd3039" },
+    { abbr:"CHC", name:"Chicago Cubs",           color:"#0e3386" },
+    { abbr:"CHW", name:"Chicago White Sox",      color:"#6c6f73" },
+    { abbr:"CIN", name:"Cincinnati Reds",        color:"#c6011f" },
+    { abbr:"CLE", name:"Cleveland Guardians",    color:"#00385d" },
+    { abbr:"COL", name:"Colorado Rockies",       color:"#6a2fa0" },
+    { abbr:"DET", name:"Detroit Tigers",         color:"#0c2340" },
+    { abbr:"HOU", name:"Houston Astros",         color:"#eb6e1f" },
+    { abbr:"KC",  name:"Kansas City Royals",     color:"#174885" },
+    { abbr:"LAA", name:"Los Angeles Angels",     color:"#ba0021" },
+    { abbr:"LAD", name:"Los Angeles Dodgers",    color:"#2a6fb0" },
+    { abbr:"MIA", name:"Miami Marlins",          color:"#00a3e0" },
+    { abbr:"MIL", name:"Milwaukee Brewers",      color:"#2e4a7d" },
+    { abbr:"MIN", name:"Minnesota Twins",        color:"#2f5d8a" },
+    { abbr:"NYM", name:"New York Mets",          color:"#f26122" },
+    { abbr:"NYY", name:"New York Yankees",       color:"#2b3a55" },
+    { abbr:"ATH", name:"Athletics",              color:"#00563f" },
+    { abbr:"PHI", name:"Philadelphia Phillies",  color:"#e81828" },
+    { abbr:"PIT", name:"Pittsburgh Pirates",     color:"#fdb827" },
+    { abbr:"SD",  name:"San Diego Padres",       color:"#784822" },
+    { abbr:"SFG", name:"San Francisco Giants",   color:"#e8632a" },
+    { abbr:"SEA", name:"Seattle Mariners",       color:"#005c5c" },
+    { abbr:"STL", name:"St. Louis Cardinals",    color:"#c41e3a" },
+    { abbr:"TB",  name:"Tampa Bay Rays",         color:"#092c5c" },
+    { abbr:"TEX", name:"Texas Rangers",          color:"#003278" },
+    { abbr:"TOR", name:"Toronto Blue Jays",      color:"#134a8e" },
+    { abbr:"WSN", name:"Washington Nationals",   color:"#c23b3b" },
+  ];
+  const TEAM_META = {};
+  const TEAM_FULLNAME = {};
+  TEAMS_LIST.forEach(t => { TEAM_META[t.abbr] = t.color; TEAM_FULLNAME[t.abbr] = t.name; });
+
+  // ======================================================================
+  // Season dataset: Atlanta Braves, August 2026 &mdash; REAL box-score results
+  // ======================================================================
+  // iso date, opponent abbreviation, home game?, runs for, runs against, extras
+  const BRAVES_SEASON_GAMES = [
+    { iso:"2026-08-01", opp:"WSN", home:true,  rf:8,  ra:3,  extras:false },
+    { iso:"2026-08-02", opp:"WSN", home:true,  rf:4,  ra:2,  extras:false },
+    { iso:"2026-08-04", opp:"MIA", home:true,  rf:4,  ra:2,  extras:false },
+    { iso:"2026-08-05", opp:"MIA", home:true,  rf:4,  ra:1,  extras:false },
+    { iso:"2026-08-06", opp:"MIA", home:true,  rf:11, ra:3,  extras:false },
+    { iso:"2026-08-07", opp:"NYY", home:false, rf:2,  ra:3,  extras:true,
+      innings:{ us:[0,0,0,0,0,0,0,1,1,0], opp:[0,0,0,0,0,0,0,0,2,1] }, walkOffFor:"opp" },
+    { iso:"2026-08-08", opp:"NYY", home:false, rf:4,  ra:5,  extras:false,
+      innings:{ us:[0,0,0,0,2,0,0,1,1], opp:[0,1,0,0,2,0,1,1,0] }, walkOffFor:null },
+    { iso:"2026-08-09", opp:"NYY", home:false, rf:2,  ra:1,  extras:true,
+      innings:{ us:[0,0,0,0,0,0,1,0,0,1], opp:[0,0,0,0,0,0,0,1,0,0] }, walkOffFor:null },
+    { iso:"2026-08-10", opp:"NYM", home:true,  rf:5,  ra:8,  extras:false,
+      innings:{ us:[2,0,0,2,1,0,0,0,0], opp:[5,1,1,0,0,0,0,0,1] }, walkOffFor:null },
+    { iso:"2026-08-11", opp:"NYM", home:true,  rf:4,  ra:0,  extras:false,
+      innings:{ us:[0,0,0,0,1,0,1,2,0], opp:[0,0,0,0,0,0,0,0,0] }, walkOffFor:null },
+    { iso:"2026-08-12", opp:"NYM", home:true,  rf:6,  ra:3,  extras:false,
+      innings:{ us:[0,1,1,0,1,0,3,0,0], opp:[0,0,0,0,0,1,1,0,1] }, walkOffFor:null },
+    { iso:"2026-08-14", opp:"ARI", home:true,  rf:0,  ra:2,  extras:false },
+    { iso:"2026-08-15", opp:"ARI", home:true,  rf:3,  ra:10, extras:false },
+    { iso:"2026-08-16", opp:"ARI", home:true,  rf:5,  ra:3,  extras:false },
+    { iso:"2026-08-17", opp:"MIN", home:false, rf:2,  ra:4,  extras:false },
+    { iso:"2026-08-18", opp:"MIN", home:false, rf:1,  ra:4,  extras:false },
+    { iso:"2026-08-19", opp:"MIN", home:false, rf:4,  ra:6,  extras:false },
+    { iso:"2026-08-20", opp:"CHW", home:false, rf:2,  ra:0,  extras:false },
+    { iso:"2026-08-21", opp:"MIL", home:false, rf:1,  ra:2,  extras:false },
+    { iso:"2026-08-22", opp:"MIL", home:false, rf:1,  ra:4,  extras:false },
+    { iso:"2026-08-23", opp:"MIL", home:false, rf:4,  ra:2,  extras:false },
+    { iso:"2026-08-25", opp:"LAD", home:true,  rf:4,  ra:3,  extras:false },
+    { iso:"2026-08-26", opp:"LAD", home:true,  rf:6,  ra:5,  extras:false },
+    { iso:"2026-08-27", opp:"LAD", home:true,  rf:1,  ra:0,  extras:false },
+    { iso:"2026-08-28", opp:"COL", home:true,  rf:6,  ra:4,  extras:false },
+    { iso:"2026-08-29", opp:"COL", home:true,  rf:2,  ra:1,  extras:false },
+    { iso:"2026-08-30", opp:"COL", home:true,  rf:3,  ra:2,  extras:false },
+    { iso:"2026-08-31", opp:"SFG", home:true,  rf:3,  ra:7,  extras:false },
+  ];
+
+  // SEASON_GAMES / gamesByIso point at whichever team is currently selected;
+  // they're swapped by switchTeam() below. Braves data is real; every other
+  // team is a deterministic, seeded reconstruction (see generateSyntheticSeason).
+  let SEASON_GAMES = BRAVES_SEASON_GAMES;
+  let gamesByIso = new Map(SEASON_GAMES.map(g => [g.iso, g]));
+  let currentTeamAbbr = "ATL";
+  const seasonCache = new Map([["ATL", BRAVES_SEASON_GAMES]]);
+
+  function pad2(n){ return String(n).padStart(2,"0"); }
+  function isoOf(y,m,d){ return y + "-" + pad2(m+1) + "-" + pad2(d); }
+  function addDaysIso(iso, n){
+    const [y,m,d] = iso.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m-1, d));
+    dt.setUTCDate(dt.getUTCDate() + n);
+    return isoOf(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+  }
+  function labelOf(iso){
+    const [,m,d] = iso.split("-").map(Number);
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return months[m-1] + " " + Number(d);
+  }
+
+  // ======================================================================
+  // Synthetic August schedule for any team other than the Braves.
+  // Published pages can't reach outside APIs (the browser sandbox blocks
+  // cross-origin fetch/XHR/WebSocket), so this isn't live data \u2014 it's a
+  // seeded, stable reconstruction: same off-days as the Braves' month,
+  // 2-3 game series against rotating opponents, deterministic scores.
+  // Re-selecting a team always regenerates the same season (seeded by
+  // abbreviation), it just isn't pulled from a real schedule.
+  // ======================================================================
+  const OFF_DAYS = new Set([3,13,24]); // matches the Braves' real off-days
+  function generateSyntheticSeason(abbr){
+    const rng = makeRng(hashSeed("season-" + abbr + "-2026-08") || 1);
+    const opponents = TEAMS_LIST.filter(t => t.abbr !== abbr).map(t => t.abbr);
+    const games = [];
+    let day = 1, lastOpp = null, home = rng() < 0.5;
+    while (day <= 31){
+      if (OFF_DAYS.has(day)){ day++; continue; }
+      let opp = opponents[Math.floor(rng()*opponents.length)];
+      if (opp === lastOpp) opp = opponents[(opponents.indexOf(opp)+1) % opponents.length];
+      lastOpp = opp;
+      const seriesLen = 2 + Math.floor(rng()*2); // 2 or 3 games
+      for (let k=0; k<seriesLen && day<=31; k++){
+        if (OFF_DAYS.has(day)){ day++; continue; }
+        let rf = 1 + Math.floor(rng()*7);
+        let ra = 1 + Math.floor(rng()*7);
+        if (rf === ra){ if (rng()<0.5) rf++; else ra++; }
+        games.push({
+          iso: isoOf(2026, 7, day),
+          opp, home, rf, ra, extras:false,
+        });
+        day++;
+      }
+      home = !home;
+    }
+    return games;
+  }
+
+  function getSeasonFor(abbr){
+    if (seasonCache.has(abbr)) return seasonCache.get(abbr);
+    const season = generateSyntheticSeason(abbr);
+    seasonCache.set(abbr, season);
+    return season;
+  }
+
+  // ======================================================================
+  // Per-inning "story": real line scores where we have them (Aug 7-12),
+  // a deterministic reconstruction elsewhere. Every game gets an innings
+  // array so lead changes, ties and finishes can drive the music even
+  // for games/weeks we didn't pull box scores for.
+  // ======================================================================
+  function hashSeed(str){
+    let h = 2166136261;
+    for (let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+
+  function syntheticInnings(seedKey, rf, ra, home){
+    const rng = makeRng(hashSeed(seedKey) || 1);
+    const us = new Array(9).fill(0), opp = new Array(9).fill(0);
+    for (let i=0;i<rf;i++) us[Math.floor(rng()*9)]++;
+    for (let i=0;i<ra;i++) opp[Math.floor(rng()*9)]++;
+    // heuristic-only "walk-off style" flourish for the finish: only when
+    // the home side's half of the last inning is what won it. Not a claim
+    // about how the real game (if any) actually ended.
+    let walkOffFor = null;
+    const cumUsBeforeLast = us.slice(0,8).reduce((a,b)=>a+b,0);
+    const cumOppBeforeLast = opp.slice(0,8).reduce((a,b)=>a+b,0);
+    const homeTrailingOrTied = home ? cumUsBeforeLast <= cumOppBeforeLast : cumOppBeforeLast <= cumUsBeforeLast;
+    const finalUs = cumUsBeforeLast + us[8], finalOpp = cumOppBeforeLast + opp[8];
+    const homeWon = home ? finalUs > finalOpp : finalOpp > finalUs;
+    if (homeTrailingOrTied && homeWon) walkOffFor = home ? "us" : "opp";
+    return { us, opp, walkOffFor, synthetic:true };
+  }
+
+  function getInnings(g){
+    if (g._innings) return g._innings;
+    const real = g.iso ? gamesByIso.get(g.iso) : null;
+    if (real && real.innings){
+      g._innings = { us:real.innings.us, opp:real.innings.opp, walkOffFor:real.walkOffFor, synthetic:false };
+    } else {
+      const home = typeof g.home === "boolean" ? g.home : /^vs/i.test(g.opp || "");
+      const seedKey = g.iso || ((g.date||"") + "|" + (g.opp||"") + "|" + g.rf + "|" + g.ra);
+      g._innings = syntheticInnings(seedKey, g.rf, g.ra, home);
+    }
+    return g._innings;
+  }
+
+  let games = [];
+  let customGames = [
     { date:"Aug 7",  opp:"@ NYY",  rf:2, ra:3, extras:true  },
     { date:"Aug 8",  opp:"@ NYY",  rf:4, ra:5, extras:false },
     { date:"Aug 9",  opp:"@ NYY",  rf:2, ra:1, extras:true  },
@@ -469,10 +902,9 @@
     { date:"Aug 11", opp:"vs NYM", rf:4, ra:0, extras:false },
     { date:"Aug 12", opp:"vs NYM", rf:6, ra:3, extras:false },
   ];
-
-  let games = DEFAULT_GAMES.map(g => ({...g}));
   let teamName = "Atlanta Braves";
   let settings = { tempoK: 9, streakThreshold: 2, seed: 7 };
+  let selectedStartIso = "2026-08-07";
 
   // ======================================================================
   // Music theory data (ported from the original Python prototype)
@@ -480,17 +912,29 @@
   const CHORDS_MAJOR      = [[0,4,7],[5,9,12],[7,11,14],[0,4,7]];
   const CHORDS_MINOR      = [[0,3,7],[5,8,12],[7,10,14],[0,3,7]];
   const CHORDS_MINOR_DEEP = [[0,3,7],[8,12,15],[1,5,8],[0,3,7]];
+  const CHORD_SUSPENDED   = [0,5,7];
   const SCALE_MAJOR       = [0,2,4,5,7,9,11];
   const SCALE_MINOR       = [0,2,3,5,7,8,10];
   const SCALE_MINOR_DEEP  = [0,1,3,5,7,8,10];
+  const SCALE_SUSPENDED   = [0,2,5,7,9]; // no 3rd: deliberately mode-ambiguous, for ties
 
-  function chordPool(g, threshold){
-    if (g.result === "W") return CHORDS_MAJOR;
-    return g.lossStreak >= threshold ? CHORDS_MINOR_DEEP : CHORDS_MINOR;
+  // Per-moment (not just per-game) mode/chord choice: who's ahead right
+  // now decides major vs. minor, the way Eerola, Friberg & Bresin (2013,
+  // Frontiers in Psychology) found mode is the single strongest cue for
+  // happy/sad, with register and dynamics reinforcing it. A tie gets a
+  // suspended, third-less chord instead of either — harmonic ambiguity as
+  // a stand-in for "no one knows yet," per the tension-through-unresolved-
+  // harmony technique write-ups cite (Inception-style stabs, Psycho's
+  // layered dissonance) for lead changes and finishes below.
+  function chordPoolForLead(leadNow, streakDepth, threshold){
+    if (leadNow === "us") return CHORDS_MAJOR;
+    if (leadNow === "opp") return streakDepth >= threshold ? CHORDS_MINOR_DEEP : CHORDS_MINOR;
+    return null; // tie: caller uses CHORD_SUSPENDED directly
   }
-  function scaleFor(g, threshold){
-    if (g.result === "W") return SCALE_MAJOR;
-    return g.lossStreak >= threshold ? SCALE_MINOR_DEEP : SCALE_MINOR;
+  function scaleForLead(leadNow, streakDepth, threshold){
+    if (leadNow === "us") return SCALE_MAJOR;
+    if (leadNow === "opp") return streakDepth >= threshold ? SCALE_MINOR_DEEP : SCALE_MINOR;
+    return SCALE_SUSPENDED;
   }
   function tempoFor(g, k){
     return Math.max(60, Math.min(150, 68 + g.runDiff * k));
@@ -536,79 +980,149 @@
     const C4 = 0; // we work in semitone offsets from C4 directly
 
     derived.forEach((g, gi) => {
-      const pool = chordPool(g, settings.streakThreshold);
-      const scale = scaleFor(g, settings.streakThreshold);
       const bpm = tempoFor(g, settings.tempoK);
       const measureSeconds = (60 / bpm) * 4;
       const gameStart = t;
       const deep = g.result === "L" && g.lossStreak >= settings.streakThreshold;
+      const innings = getInnings(g);
+      const n = innings.us.length;
 
-      let pos = Math.floor(rng() * scale.length);
+      let pos = Math.floor(rng() * SCALE_MAJOR.length);
+      let mostRecentLeader = null;   // 'us' | 'opp' | null — for lead-change detection
+      let leadStreak = 0;            // consecutive innings the current leader (or tie) has held
+      let tiedStreak = 0;
+      let cumUs = 0, cumOpp = 0;
+      const inningRanges = [];
 
-      for (let m = 0; m < 4; m++){
-        const chord = pool[m % pool.length];
-        const mstart = gameStart + m * measureSeconds;
-        const root = chord[0];
+      for (let k = 0; k < n; k++){
+        const usR = innings.us[k] || 0, oppR = innings.opp[k] || 0;
+        const prevUs = cumUs, prevOpp = cumOpp;
+        cumUs += usR; cumOpp += oppR;
+        const leadNow = cumUs > cumOpp ? "us" : (cumUs < cumOpp ? "opp" : "tie");
+        const isTie = leadNow === "tie";
+        const isLeadChange = !isTie && leadNow !== mostRecentLeader;
+        if (isTie) tiedStreak++; else tiedStreak = 0;
+        if (isLeadChange || (isTie && tiedStreak === 1)) leadStreak = 0; else leadStreak++;
+        const marginDepth = isTie ? 0 : Math.min(4, Math.floor(leadStreak / 1) + (isLeadChange ? 0 : 1));
 
-        // bass
-        if (g.result === "L" && g.lossStreak >= settings.streakThreshold){
-          events.push({start:mstart, end:mstart+measureSeconds/2, semi:root-12, type:"bass", gain:0.5});
+        const mstart = gameStart + k * measureSeconds;
+        const mend = mstart + measureSeconds;
+        const isLastInning = k === n - 1;
+        const isWalkoff = isLastInning && innings.walkOffFor;
+
+        const scale = scaleForLead(leadNow, marginDepth, settings.streakThreshold);
+        pos = Math.max(0, Math.min(scale.length - 1, pos));
+
+        if (isWalkoff){
+          // Silence first, per the "quiet before the hit" technique (Herrmann's
+          // Psycho cue, the Oppenheimer test-detonation cut) — then one loud,
+          // full-ensemble chord lands the result: bright/high and major for us,
+          // low-register and dissonant for a walk-off loss (the "scary" profile:
+          // low register + loud, per Eerola et al.).
+          const hitAt = mstart + measureSeconds * 0.58;
+          const forUs = innings.walkOffFor === "us";
+          const hitChord = forUs ? [0,4,7,12] : [0,3,6,10];
+          const octave = forUs ? 12 : -12;
+          hitChord.forEach(iv => {
+            events.push({start:hitAt, end:mend, semi:iv+octave, type: forUs ? "pad2" : "pad", gain: forUs ? 0.5 : 0.42});
+          });
+          events.push({start:hitAt, end:mend, semi:octave-12, type:"bass", gain:0.55});
+          events.push({start:hitAt, end:hitAt+0.22, semi:(forUs?24:-4), type:"crash", gain:0.55});
+          events.push({start:hitAt+0.1, end:hitAt+0.3, semi:(forUs?31: -8), type:"stinger", gain:0.45});
+        } else if (isTie){
+          // Ambiguous, suspended harmony + a sustained low drone: "ambiguity
+          // through harmony" and "drones... convey space and ambiguity" are
+          // both named techniques for unresolved tension.
+          events.push({start:mstart, end:mend, semi:-12, type:"bass", gain:0.30});
+          CHORD_SUSPENDED.forEach(iv => {
+            events.push({start:mstart, end:mend, semi:iv, type:"pad", gain:0.17});
+          });
+          // the longer the tie holds, the more a dissonant layer creeps in
+          // (Herrmann-style layering of a static chord toward dissonance)
+          if (tiedStreak >= 2){
+            events.push({start:mstart, end:mend, semi:6, type:"pad2", gain:Math.min(0.22, 0.08*tiedStreak)});
+          }
+          const nNotes = Math.max(2, Math.min(5, usR + oppR + 2));
+          const step = measureSeconds / nNotes;
+          for (let i=0;i<nNotes;i++){
+            const choices = [-1,0,0,1];
+            pos += choices[Math.floor(rng()*choices.length)];
+            pos = Math.max(0, Math.min(scale.length-1, pos));
+            const ns = mstart + i*step;
+            events.push({start:ns, end:ns+step*0.7, semi:scale[pos], type:"mel", gain:0.22});
+          }
         } else {
-          events.push({start:mstart, end:mstart+measureSeconds, semi:root-12, type:"bass", gain:0.62});
+          const pool = chordPoolForLead(leadNow, marginDepth, settings.streakThreshold);
+          const chordIdx = leadStreak % pool.length;
+          const chord = pool[chordIdx];
+          const root = chord[0];
+          const trailing = leadNow === "opp";
+          const deepTrail = trailing && marginDepth >= settings.streakThreshold;
+
+          // bass: an extra octave down when we're deep in a deficit — low
+          // register is the strongest single cue for "scary"/dread per Eerola
+          // et al. — and clipped shorter, like a nervous, cut-off pulse.
+          const bassOct = deepTrail ? -24 : -12;
+          if (trailing && leadStreak >= settings.streakThreshold){
+            events.push({start:mstart, end:mstart+measureSeconds/2, semi:root+bassOct, type:"bass", gain:0.5});
+          } else {
+            events.push({start:mstart, end:mend, semi:root+bassOct, type:"bass", gain:0.62});
+          }
+
+          const padIntervals = (!trailing || leadStreak === 0) ? chord : [chord[0], chord[2]];
+          const padGain = !trailing ? 0.30 : 0.20;
+          padIntervals.forEach(iv => {
+            events.push({start:mstart, end:mend, semi:iv, type:"pad", gain:padGain});
+          });
+
+          // melody density follows what happened THIS inning, not the whole
+          // game — a quiet 1-2-3 pitch when nothing happens, a flurry on a
+          // rally. Register lifts when we're pulling away.
+          const nNotes = Math.max(2, Math.min(8, usR*2 + 2));
+          const step = measureSeconds / nNotes;
+          const octaveShift = (!trailing && leadStreak >= 2) ? 12 : 0;
+          for (let i=0;i<nNotes;i++){
+            const choices = [-1,-1,0,1,1,2];
+            pos += choices[Math.floor(rng()*choices.length)];
+            pos = Math.max(0, Math.min(scale.length-1, pos));
+            const pitch = scale[pos] + octaveShift;
+            const dur = step * 0.82;
+            const ns = mstart + i*step;
+            const vel = Math.min(0.55, 0.30 + usR*0.06 + oppR*0.02);
+            events.push({start:ns, end:ns+dur, semi:pitch, type:"mel", gain:vel});
+          }
+
+          if (!trailing && leadStreak >= 1){
+            events.push({start:mstart, end:mend, semi:chord[1]+12, type:"pad2", gain:0.16});
+          }
+          if (!trailing && leadStreak >= 2){
+            events.push({start:mstart, end:mend, semi:chord[0]+12, type:"lead2", gain:0.18});
+          }
         }
 
-        // pad (chord)
-        const padIntervals = (g.result === "W" || g.lossStreak === 0) ? chord : [chord[0], chord[2]];
-        const padGain = g.result === "W" ? 0.30 : 0.20;
-        padIntervals.forEach(iv => {
-          events.push({start:mstart, end:mstart+measureSeconds, semi:iv, type:"pad", gain:padGain});
+        // lead-change stinger: a short, bright, high stab right as the lead
+        // flips hands — the "sudden stab"/escalation technique (Inception,
+        // jump-scare "stingers").
+        if (isLeadChange && mostRecentLeader !== null){
+          const stingChord = leadNow === "us" ? CHORDS_MAJOR[0] : CHORDS_MINOR_DEEP[1];
+          events.push({start:mstart, end:mstart+0.16, semi:stingChord[0]+24, type:"stinger", gain:0.4});
+        }
+        if (!isTie) mostRecentLeader = leadNow;
+
+        inningRanges.push({
+          inning:k+1, start:mstart, end:mend, leadNow, isTie, isLeadChange,
+          isWalkoff: !!isWalkoff, walkOffFor: isWalkoff ? innings.walkOffFor : null,
+          cumUs, cumOpp,
         });
-
-        // melody
-        const nNotes = Math.max(2, Math.min(8, g.rf));
-        const step = measureSeconds / nNotes;
-        const octaveShift = g.winStreak >= 2 ? 12 : 0;
-        for (let i = 0; i < nNotes; i++){
-          const choices = [-1,-1,0,1,1,2];
-          pos += choices[Math.floor(rng() * choices.length)];
-          pos = Math.max(0, Math.min(scale.length - 1, pos));
-          const pitch = scale[pos] + octaveShift;
-          const dur = step * 0.82;
-          const ns = mstart + i * step;
-          const vel = Math.min(0.55, 0.30 + g.rf * 0.018);
-          events.push({start:ns, end:ns+dur, semi:pitch, type:"mel", gain:vel});
-        }
-
-        // pad2: sustained layer while on any win streak
-        if (g.winStreak >= 1){
-          events.push({start:mstart, end:mstart+measureSeconds, semi:chord[1]+12, type:"pad2", gain:0.16});
-        }
-        // lead2: bright layer once win streak >= 2
-        if (g.winStreak >= 2){
-          events.push({start:mstart, end:mstart+measureSeconds, semi:chord[0]+12, type:"lead2", gain:0.18});
-        }
       }
 
-      t = gameStart + 4 * measureSeconds;
-      let suspRange = null;
-
-      if (g.extras){
-        const suspBpm = Math.max(50, bpm * 0.7);
-        const suspMeasureSeconds = (60 / suspBpm) * 4;
-        const suspStart = t;
-        [0,5,7].forEach(iv => {
-          events.push({start:suspStart, end:suspStart+suspMeasureSeconds, semi:iv, type:"pad", gain:0.16});
-        });
-        events.push({start:suspStart, end:suspStart+suspMeasureSeconds, semi:-12, type:"bass", gain:0.30});
-        suspRange = { start:suspStart, end:suspStart+suspMeasureSeconds, bpm:suspBpm };
-        t = suspStart + suspMeasureSeconds;
-      }
+      t = gameStart + n * measureSeconds;
 
       ranges.push({
         gi, date:g.date, opp:g.opp, rf:g.rf, ra:g.ra, result:g.result,
         winStreak:g.winStreak, lossStreak:g.lossStreak, extras:g.extras,
-        deep, bpm, start:gameStart, end:gameStart + 4*measureSeconds,
-        suspRange
+        deep, bpm, start:gameStart, end:t,
+        suspRange:null, innings:inningRanges, synthetic:!!innings.synthetic,
       });
     });
 
@@ -646,6 +1160,8 @@
     else if (type === "pad2"){ f.type = "lowpass"; f.frequency.value = 1500; }
     else if (type === "lead2"){ f.type = "bandpass"; f.frequency.value = 950; f.Q.value = 1.1; }
     else if (type === "bass"){ f.type = "lowpass"; f.frequency.value = 650; }
+    else if (type === "stinger"){ f.type = "highpass"; f.frequency.value = 1400; }
+    else if (type === "crash"){ f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = 0.7; }
     else { f.type = "lowpass"; f.frequency.value = 4200; }
     return f;
   }
@@ -654,6 +1170,8 @@
     if (type === "pad") return "sine";
     if (type === "pad2") return "sawtooth";
     if (type === "lead2") return "sawtooth";
+    if (type === "stinger") return "sawtooth";
+    if (type === "crash") return "square";
     return "triangle"; // melody
   }
 
@@ -756,10 +1274,16 @@
   const editorBody = document.getElementById("editorBody");
   const addRowBtn = document.getElementById("addRowBtn");
   const applyBtn = document.getElementById("applyBtn");
-  const loadExampleBtn = document.getElementById("loadExampleBtn");
+  const loadCurrentBtn = document.getElementById("loadCurrentBtn");
+  const clearAllBtn = document.getElementById("clearAllBtn");
   const teamNameInput = document.getElementById("teamName");
   const subtitleTeam = document.getElementById("subtitleTeam");
   const subtitleRange = document.getElementById("subtitleRange");
+  const sourceChip = document.getElementById("sourceChip");
+  const tabBtnCalendar = document.getElementById("tabBtnCalendar");
+  const tabBtnCustom = document.getElementById("tabBtnCustom");
+  const panelCalendar = document.getElementById("panelCalendar");
+  const panelCustom = document.getElementById("panelCustom");
 
   function fmtTime(s){
     s = Math.max(0, s);
@@ -781,19 +1305,23 @@
   }
 
   function renderScrubSegments(){
-    scrub.querySelectorAll(".scrub-seg").forEach(n => n.remove());
+    scrub.querySelectorAll(".scrub-seg, .scrub-tick").forEach(n => n.remove());
     const total = schedule.total || 1;
     schedule.ranges.forEach(r => {
       const seg = document.createElement("div");
       seg.className = "scrub-seg " + (r.result === "W" ? "major" : (r.deep ? "deep" : "minor"));
       seg.style.width = (((r.end - r.start) / total) * 100) + "%";
       scrub.insertBefore(seg, playhead);
-      if (r.suspRange){
-        const seg2 = document.createElement("div");
-        seg2.className = "scrub-seg susp";
-        seg2.style.width = (((r.suspRange.end - r.suspRange.start) / total) * 100) + "%";
-        scrub.insertBefore(seg2, playhead);
-      }
+      (r.innings || []).forEach(inn => {
+        if (!inn.isTie && !inn.isWalkoff) return;
+        const tick = document.createElement("div");
+        tick.className = "scrub-tick " + (inn.isWalkoff ? "walkoff" : "tie");
+        tick.style.left = ((inn.start / total) * 100) + "%";
+        tick.title = inn.isWalkoff
+          ? ("Walk-off " + (inn.walkOffFor === "us" ? "win" : "loss") + ", inning " + inn.inning)
+          : ("Tied, inning " + inn.inning);
+        scrub.insertBefore(tick, playhead);
+      });
     });
   }
 
@@ -816,21 +1344,42 @@
 
   function currentRange(elapsed){
     for (const r of schedule.ranges){
-      if (elapsed >= r.start && elapsed < r.end) return { r, susp:false };
-      if (r.suspRange && elapsed >= r.suspRange.start && elapsed < r.suspRange.end) return { r, susp:true };
+      if (elapsed >= r.start && elapsed < r.end){
+        let inning = null;
+        for (const inn of r.innings){ if (elapsed >= inn.start && elapsed < inn.end){ inning = inn; break; } }
+        if (!inning && r.innings.length) inning = r.innings[r.innings.length-1];
+        return { r, inning };
+      }
     }
-    return schedule.ranges.length ? { r: schedule.ranges[schedule.ranges.length-1], susp:false } : null;
+    if (!schedule.ranges.length) return null;
+    const r = schedule.ranges[schedule.ranges.length-1];
+    return { r, inning: r.innings.length ? r.innings[r.innings.length-1] : null };
   }
 
   function renderHUD(elapsed){
     const cur = currentRange(elapsed);
     if (!cur){ hudScore.textContent = "\u2014"; hudMatchup.textContent="press play"; return; }
-    const r = cur.r;
-    hudScore.textContent = r.rf + "\u2013" + r.ra;
-    hudMatchup.textContent = r.date + " " + r.opp + (cur.susp ? " \u00b7 extra innings" : "");
-    hudMode.textContent = r.result === "W" ? "MAJOR" : (r.deep ? "DEEP MINOR" : "MINOR");
-    hudMode.className = "mode-pill " + (r.result === "W" ? "major" : "minor");
-    hudTempo.textContent = Math.round(cur.susp && r.suspRange ? r.suspRange.bpm : r.bpm) + " bpm";
+    const { r, inning } = cur;
+    const liveUs = inning ? inning.cumUs : r.rf;
+    const liveOpp = inning ? inning.cumOpp : r.ra;
+    hudScore.textContent = liveUs + "\u2013" + liveOpp;
+
+    let momentLabel = "";
+    const leadNow = inning ? inning.leadNow : (r.result === "W" ? "us" : "opp");
+    if (inning){
+      momentLabel = " \u00b7 Inn " + inning.inning + (
+        inning.isTie ? " \u00b7 tied" : (leadNow === "us" ? " \u00b7 leading" : " \u00b7 trailing")
+      );
+      if (inning.isWalkoff){
+        momentLabel += inning.walkOffFor === "us" ? " \u00b7 walk-off!" : " \u00b7 walk-off loss";
+      }
+    }
+    hudMatchup.textContent = r.date + " " + r.opp + momentLabel;
+
+    const pillClass = leadNow === "tie" ? "tie" : (leadNow === "us" ? "major" : "minor");
+    hudMode.className = "mode-pill " + pillClass;
+    hudMode.textContent = leadNow === "tie" ? "TIED" : (leadNow === "us" ? "MAJOR" : (r.deep ? "DEEP MINOR" : "MINOR"));
+    hudTempo.textContent = Math.round(r.bpm) + " bpm";
 
     board.querySelectorAll(".gcard").forEach(c => {
       c.classList.toggle("active", Number(c.dataset.start) === r.start);
@@ -868,8 +1417,8 @@
     let hue1 = 200, hue2 = 200, glow = 0.3, jitter = 0;
     let bpm = 90;
     if (cur){
-      const r = cur.r;
-      bpm = cur.susp && r.suspRange ? r.suspRange.bpm : r.bpm;
+      const { r, inning } = cur;
+      bpm = r.bpm;
       if (r.result === "W"){
         const depth = Math.min(r.winStreak, 4);
         hue1 = 165; hue2 = 42;
@@ -880,7 +1429,39 @@
         glow = 0.22 - depth*0.02;
         jitter = r.deep ? depth*1.6 : depth*0.5;
       }
-      if (cur.susp){ jitter = 0; glow *= 0.5; }
+
+      if (inning){
+        const localT = elapsed - inning.start;
+        const dur = inning.end - inning.start;
+
+        if (inning.isTie){
+          // harmonic ambiguity -> visual ambiguity: desaturate and go still
+          glow *= 0.38;
+          jitter = Math.max(jitter, 0.9);
+        }
+        if (inning.isLeadChange && localT < 0.3){
+          // the stinger: a quick bright jolt right as the lead flips
+          glow += (1 - localT/0.3) * 1.3;
+        }
+        if (inning.isWalkoff){
+          const hitAt = dur * 0.58;
+          if (localT < hitAt){
+            // the hush before the hit
+            glow *= 0.12;
+            jitter = 0;
+          } else {
+            const since = localT - hitAt;
+            const flash = Math.max(0, 1 - since/0.7);
+            glow += flash * 2.4;
+            if (inning.walkOffFor === "opp"){
+              hue1 = 350; hue2 = 10;
+              jitter = Math.max(jitter, flash * 7);
+            } else {
+              hue1 = 45; hue2 = 165;
+            }
+          }
+        }
+      }
     }
 
     // background gradient
@@ -976,10 +1557,17 @@
     rebuildAll(false);
   });
 
-  // ---- editor ----
+  // ---- source chip ----
+  function setSourceChip(label){
+    sourceChip.innerHTML = '<span class="dot"></span>Now sonifying: <b>' +
+      (games.length ? (games[0].date + "\u2013" + games[games.length-1].date) : "nothing yet") +
+      '</b> &middot; ' + label;
+  }
+
+  // ---- custom editor (independent of the calendar) ----
   function renderEditor(){
     editorBody.innerHTML = "";
-    games.forEach((g, i) => {
+    customGames.forEach((g, i) => {
       const tr = document.createElement("tr");
       tr.innerHTML =
         '<td class="row-date"><input type="text" id="g' + i + '-date" value="' + g.date + '"></td>' +
@@ -993,50 +1581,146 @@
     editorBody.querySelectorAll(".rm-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.idx);
-        games.splice(idx,1);
+        customGames.splice(idx,1);
         renderEditor();
       });
     });
   }
 
   function readEditorIntoGames(){
-    games = games.map((g,i) => ({
+    customGames = customGames.map((g,i) => ({
       date: document.getElementById("g"+i+"-date").value || g.date,
       opp: document.getElementById("g"+i+"-opp").value || g.opp,
       rf: Number(document.getElementById("g"+i+"-rf").value) || 0,
       ra: Number(document.getElementById("g"+i+"-ra").value) || 0,
       extras: document.getElementById("g"+i+"-ex").checked,
     }));
+    games = customGames.map(g => ({...g}));
     teamName = teamNameInput.value || teamName;
     subtitleTeam.textContent = teamName;
     if (games.length){
       subtitleRange.textContent = games[0].date + "\u2013" + games[games.length-1].date;
     }
+    setSourceChip("custom week");
   }
 
   addRowBtn.addEventListener("click", () => {
-    games.push({ date:"", opp:"", rf:0, ra:0, extras:false });
+    customGames.push({ date:"", opp:"", rf:0, ra:0, extras:false });
     renderEditor();
   });
   applyBtn.addEventListener("click", () => {
     readEditorIntoGames();
     rebuildAll(false);
   });
-  loadExampleBtn.addEventListener("click", () => {
-    games = DEFAULT_GAMES.map(g => ({...g}));
-    teamName = "Atlanta Braves";
+  loadCurrentBtn.addEventListener("click", () => {
+    customGames = games.map(g => ({...g}));
+    renderEditor();
+  });
+  clearAllBtn.addEventListener("click", () => {
+    customGames = [];
+    renderEditor();
+  });
+
+  // ---- tabs ----
+  function setTab(which){
+    const onCalendar = which === "calendar";
+    tabBtnCalendar.classList.toggle("active", onCalendar);
+    tabBtnCustom.classList.toggle("active", !onCalendar);
+    tabBtnCalendar.setAttribute("aria-selected", String(onCalendar));
+    tabBtnCustom.setAttribute("aria-selected", String(!onCalendar));
+    panelCalendar.hidden = !onCalendar;
+    panelCustom.hidden = onCalendar;
+  }
+  tabBtnCalendar.addEventListener("click", () => setTab("calendar"));
+  tabBtnCustom.addEventListener("click", () => setTab("custom"));
+
+  // ---- calendar ----
+  const calGrid = document.getElementById("calGrid");
+  const teamSelect = document.getElementById("teamSelect");
+  const syntheticNote = document.getElementById("syntheticNote");
+
+  TEAMS_LIST.forEach(t => {
+    const opt = document.createElement("option");
+    opt.value = t.abbr;
+    opt.textContent = t.name;
+    teamSelect.appendChild(opt);
+  });
+  teamSelect.value = currentTeamAbbr;
+  teamSelect.addEventListener("change", () => switchTeam(teamSelect.value));
+
+  function switchTeam(abbr){
+    currentTeamAbbr = abbr;
+    SEASON_GAMES = getSeasonFor(abbr);
+    gamesByIso = new Map(SEASON_GAMES.map(g => [g.iso, g]));
+    teamSelect.value = abbr;
+    syntheticNote.hidden = (abbr === "ATL");
+    const firstIso = SEASON_GAMES.length ? SEASON_GAMES[0].iso : "2026-08-01";
+    selectWeek(firstIso);
+  }
+
+  function selectWeek(startIso){
+    selectedStartIso = startIso;
+    const endIso = addDaysIso(startIso, 6);
+    games = SEASON_GAMES
+      .filter(g => g.iso >= startIso && g.iso <= endIso)
+      .map(g => ({
+        date: labelOf(g.iso),
+        opp: (g.home ? "vs " : "@ ") + g.opp,
+        rf: g.rf, ra: g.ra, extras: g.extras,
+        iso: g.iso, home: g.home,
+      }));
+    teamName = TEAM_FULLNAME[currentTeamAbbr] || currentTeamAbbr;
     teamNameInput.value = teamName;
     subtitleTeam.textContent = teamName;
-    subtitleRange.textContent = "Aug 7\u201312, 2026";
-    renderEditor();
+    subtitleRange.textContent = games.length
+      ? (games[0].date + "\u2013" + games[games.length-1].date + ", 2026")
+      : (labelOf(startIso) + "\u2013" + labelOf(endIso) + ", 2026 (no games that week)");
     rebuildAll(false);
-  });
+    renderCalendar();
+    setSourceChip(teamName + " calendar");
+  }
+
+  function renderCalendar(){
+    calGrid.innerHTML = "";
+    const year = 2026, month = 7; // August, 0-indexed
+    const daysInMonth = new Date(Date.UTC(year, month+1, 0)).getUTCDate();
+    const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    const endIso = addDaysIso(selectedStartIso, 6);
+
+    for (let i=0;i<firstWeekday;i++){
+      const blank = document.createElement("div");
+      blank.className = "cal-day empty";
+      calGrid.appendChild(blank);
+    }
+
+    for (let d=1; d<=daysInMonth; d++){
+      const iso = isoOf(year, month, d);
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cal-day";
+      if (iso >= selectedStartIso && iso <= endIso) cell.classList.add("selected");
+      if (iso === selectedStartIso) cell.classList.add("selected-start");
+      cell.setAttribute("aria-label", labelOf(iso) + (gamesByIso.has(iso) ? (", played " + gamesByIso.get(iso).opp) : ", no game"));
+
+      let inner = '<span class="daynum">' + d + '</span>';
+      const g = gamesByIso.get(iso);
+      if (g){
+        const won = g.rf > g.ra;
+        const color = TEAM_META[g.opp] || "#555b66";
+        inner += '<span class="cal-badge ' + (won ? "result-w" : "result-l") + '" style="background:' + color + '">' +
+          (g.home ? "" : '<span class="away-mark">@</span>') + g.opp + '</span>';
+      }
+      cell.innerHTML = inner;
+      cell.addEventListener("click", () => selectWeek(iso));
+      calGrid.appendChild(cell);
+    }
+  }
 
   // ======================================================================
   // Init
   // ======================================================================
   renderEditor();
-  rebuildAll(false);
+  selectWeek("2026-08-07");
   requestAnimationFrame(idleDraw);
 
 })();
