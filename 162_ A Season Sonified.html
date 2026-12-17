@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>162: A Season Sonified</title>
+<meta name="claude:search" content="An interactive tool that turns a baseball team's week of games into generative music and a synced visualizer, right in the browser. Edit the games (dates, scores, extra innings) and press play to hear wins and losses become major/minor chords, tempo and instrument layers. Dark, night-game scoreboard look with a canvas visualizer that pulses and darkens through losing streaks. Also called a baseball sonifier or season-to-sound tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0a0e14;
+    --surface: #121823;
+    --surface2: #1a2230;
+    --surface3: #232d3d;
+    --line: #27303e;
+    --text: #e8edef;
+    --muted: #8893a1;
+    --muted-dim: #5c6878;
+    --gold: #e0a63e;
+    --crimson: #c6303f;
+    --teal: #3fa98a;
+    --win: var(--teal);
+    --loss: var(--crimson);
+    --focus: #6fb7ff;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--gold);color:#1a1200;}
+  a{color:var(--gold);}
+  button{font-family:inherit;}
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible{
+    outline:2px solid var(--focus);
+    outline-offset:2px;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 20px 90px;}
+
+  /* ---------- Header ---------- */
+  header.hero{
+    max-width:980px;margin:0 auto;
+    padding:52px 20px 30px;
+    border-bottom:1px solid var(--line);
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin:0 0 14px;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:clamp(28px, 4.5vw, 42px);
+    line-height:1.08;
+    margin:0 0 10px;
+    letter-spacing:-0.01em;
+  }
+  .subtitle{
+    color:var(--muted);
+    font-size:15.5px;
+    margin:0;
+    max-width:600px;
+  }
+  .subtitle b{color:var(--text);font-weight:600;}
+
+  section{padding:40px 0;border-bottom:1px solid var(--line);}
+  section:last-of-type{border-bottom:none;}
+  h2.section-title{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:21px;
+    margin:0 0 6px;
+  }
+  .section-intro{color:var(--muted);font-size:14.5px;margin:0 0 24px;max-width:620px;}
+
+  /* ---------- Stage / visualizer ---------- */
+  .stage{
+    position:relative;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:14px;
+    overflow:hidden;
+  }
+  .stage canvas{
+    display:block;
+    width:100%;
+    height:300px;
+    background:#070a0f;
+  }
+  .stage-readout{
+    position:absolute;
+    top:16px;left:18px;right:18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    pointer-events:none;
+  }
+  .readout-main .score{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:clamp(22px,4vw,30px);
+    text-shadow:0 2px 14px rgba(0,0,0,.6);
+  }
+  .readout-main .matchup{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    text-shadow:0 2px 10px rgba(0,0,0,.6);
+    margin-top:2px;
+  }
+  .readout-stats{
+    text-align:right;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    text-shadow:0 2px 10px rgba(0,0,0,.6);
+  }
+  .readout-stats .mode-pill{
+    display:inline-block;
+    padding:2px 9px;
+    border-radius:100px;
+    font-size:11px;
+    letter-spacing:.04em;
+    margin-bottom:5px;
+    border:1px solid rgba(255,255,255,.18);
+  }
+  .mode-pill.major{color:var(--win);border-color:color-mix(in srgb, var(--win) 50%, transparent);}
+  .mode-pill.minor{color:var(--loss);border-color:color-mix(in srgb, var(--loss) 50%, transparent);}
+
+  .transport{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    padding:14px 16px;
+    border-top:1px solid var(--line);
+    background:var(--surface2);
+  }
+  .transport-btn{
+    width:40px;height:40px;
+    flex:none;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background:var(--surface3);
+    color:var(--text);
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;
+    transition:border-color .15s ease, transform .1s ease;
+  }
+  .transport-btn:hover{border-color:var(--gold);}
+  .transport-btn:active{transform:scale(.94);}
+  .scrub-wrap{flex:1;min-width:0;}
+  .scrub{
+    position:relative;
+    height:26px;
+    cursor:pointer;
+    border-radius:6px;
+    overflow:hidden;
+    display:flex;
+    background:var(--bg);
+    border:1px solid var(--line);
+  }
+  .scrub-seg{
+    height:100%;
+    border-right:1px solid var(--bg);
+    flex:none;
+  }
+  .scrub-seg.major{background:color-mix(in srgb, var(--win) 38%, var(--surface3));}
+  .scrub-seg.minor{background:color-mix(in srgb, var(--loss) 34%, var(--surface3));}
+  .scrub-seg.deep{background:color-mix(in srgb, var(--loss) 55%, #000);}
+  .scrub-seg.susp{background:repeating-linear-gradient(45deg, var(--surface3), var(--surface3) 4px, var(--bg) 4px, var(--bg) 8px);}
+  .scrub-playhead{
+    position:absolute;top:0;bottom:0;width:2px;
+    background:var(--text);
+    box-shadow:0 0 8px rgba(255,255,255,.7);
+    pointer-events:none;
+  }
+  .time-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--muted);
+    flex:none;
+    width:84px;
+    text-align:right;
+  }
+
+  /* ---------- Scoreboard cards ---------- */
+  .board{
+    display:flex;
+    gap:10px;
+    overflow-x:auto;
+    padding:4px 2px 14px;
+    scroll-snap-type:x proximity;
+  }
+  .board::-webkit-scrollbar{height:7px;}
+  .board::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:10px;}
+  .gcard{
+    scroll-snap-align:start;
+    flex:none;
+    width:142px;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:13px 14px;
+    cursor:pointer;
+    transition:border-color .15s ease, transform .12s ease, background .15s ease;
+  }
+  .gcard:hover{border-color:var(--gold);}
+  .gcard.active{
+    border-color:var(--gold);
+    background:var(--surface2);
+    transform:translateY(-3px);
+  }
+  .gcard .gdate{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .gcard .gopp{font-size:13px;font-weight:600;margin-bottom:8px;}
+  .gcard .gscore{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:19px;
+    margin-bottom:6px;
+  }
+  .gcard.win .gscore{color:var(--win);}
+  .gcard.loss .gscore{color:var(--loss);}
+  .gcard .gtag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:.03em;
+    color:var(--muted-dim);
+  }
+  .gcard .gextra{color:var(--gold);}
+
+  /* ---------- Tuning controls ---------- */
+  .tune-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:24px;
+  }
+  @media (max-width:640px){.tune-grid{grid-template-columns:1fr;}}
+  .slider-row{margin-bottom:22px;}
+  .slider-row label{
+    display:flex;justify-content:space-between;
+    font-size:13.5px;font-weight:500;
+    margin-bottom:8px;
+  }
+  .slider-row label .val{
+    font-family:'IBM Plex Mono', monospace;
+    color:var(--gold);
+    font-weight:400;
+  }
+  input[type=range]{
+    width:100%;
+    accent-color:var(--gold);
+    height:4px;
+  }
+  .slider-note{font-size:12.5px;color:var(--muted);margin-top:6px;}
+  .regen-btn, .ghost-btn{
+    font-size:13px;
+    font-weight:500;
+    padding:9px 16px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--surface2);
+    color:var(--text);
+    cursor:pointer;
+  }
+  .regen-btn:hover, .ghost-btn:hover{border-color:var(--gold);}
+
+  .legend{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:16px 18px;
+    font-size:13.5px;
+    color:var(--muted);
+  }
+  .legend dt{color:var(--text);font-weight:600;margin-top:10px;}
+  .legend dt:first-child{margin-top:0;}
+  .legend dd{margin:3px 0 0;}
+
+  /* ---------- Editor ---------- */
+  .team-name-row{
+    display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap;
+  }
+  .team-name-row label{font-size:13px;color:var(--muted);}
+  input[type=text], input[type=number]{
+    background:var(--surface2);
+    border:1px solid var(--line);
+    color:var(--text);
+    border-radius:7px;
+    padding:8px 10px;
+    font-size:13.5px;
+    font-family:inherit;
+  }
+  #teamName{min-width:220px;}
+
+  .editor-table{width:100%;border-collapse:collapse;}
+  .editor-table th{
+    text-align:left;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:var(--muted-dim);
+    padding:0 8px 8px;
+    font-weight:500;
+  }
+  .editor-table td{padding:5px 8px;}
+  .editor-table input[type=text]{width:100%;min-width:70px;}
+  .editor-table input[type=number]{width:62px;}
+  .row-date input{min-width:72px;}
+  .row-opp input{min-width:84px;}
+  .extras-cell{text-align:center;}
+  .extras-cell input{width:16px;height:16px;accent-color:var(--gold);}
+  .rm-btn{
+    background:none;border:1px solid var(--line);color:var(--muted);
+    border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;
+    line-height:1;
+  }
+  .rm-btn:hover{border-color:var(--crimson);color:var(--crimson);}
+  .editor-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+
+  footer{
+    padding:36px 0 0;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--muted-dim);
+    text-align:center;
+  }
+
+  .sr-only{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">162: A Season Sonified &middot; prototype</div>
+  <h1>A week of baseball, turned into music.</h1>
+  <p class="subtitle">Wins become major chords, losses turn minor and darken with every game you lose in a row, and tempo tracks how close each game was. Right now it's playing <b id="subtitleTeam">the Atlanta Braves</b>, <b id="subtitleRange">Aug 7&ndash;12, 2026</b> &mdash; edit the games below to hear a different stretch.</p>
+</header>
+
+<div class="wrap">
+
+  <section>
+    <h2 class="section-title">Listen</h2>
+    <p class="section-intro">Press play. The visualizer, the scoreboard below and the music are all reading from the same schedule, so what you see is what you're hearing.</p>
+
+    <div class="stage">
+      <canvas id="viz" width="1200" height="300" role="img" aria-label="Generative visualizer reacting to the current game's mood, tempo and win/loss streak"></canvas>
+      <div class="stage-readout">
+        <div class="readout-main">
+          <div class="score" id="hudScore">&mdash;</div>
+          <div class="matchup" id="hudMatchup">press play</div>
+        </div>
+        <div class="readout-stats">
+          <div class="mode-pill major" id="hudMode">&mdash;</div>
+          <div id="hudTempo">&mdash; bpm</div>
+        </div>
+      </div>
+      <div class="transport">
+        <button class="transport-btn" id="playBtn" aria-label="Play">&#9658;</button>
+        <div class="scrub-wrap">
+          <div class="scrub" id="scrub" role="slider" aria-label="Seek" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="scrub-playhead" id="playhead" style="left:0%"></div>
+          </div>
+        </div>
+        <div class="time-label" id="timeLabel">0:00 / 0:00</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">The week, game by game</h2>
+    <p class="section-intro">Click any game to jump the player there. The gold ring marks whichever game is currently sounding.</p>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section>
+    <h2 class="section-title">Tune the mapping</h2>
+    <p class="section-intro">These two dials control the translation from box score to sound. Changing them reschedules the piece &mdash; press play again after adjusting.</p>
+    <div class="tune-grid">
+      <div>
+        <div class="slider-row">
+          <label for="sens">Tempo sensitivity <span class="val" id="sensVal">9</span></label>
+          <input type="range" id="sens" min="3" max="18" step="1" value="9">
+          <div class="slider-note">How hard run differential pushes tempo. Low: every game feels about the same speed. High: blowouts sprint, nail-biters crawl.</div>
+        </div>
+        <div class="slider-row">
+          <label for="thresh">Darkness threshold <span class="val" id="threshVal">2</span></label>
+          <input type="range" id="thresh" min="1" max="4" step="1" value="2">
+          <div class="slider-note">How many straight losses before the harmony drops into the deepest, most dissonant minor chords instead of plain minor.</div>
+        </div>
+        <button class="regen-btn" id="regenBtn">&#8635; Regenerate melody</button>
+      </div>
+      <dl class="legend">
+        <dt>Mode</dt>
+        <dd>Win &rarr; major. Loss &rarr; minor, going more remote the longer the skid.</dd>
+        <dt>Tempo</dt>
+        <dd>Set by run differential, not by win/loss &mdash; a close win can be slower than a lopsided loss.</dd>
+        <dt>Density</dt>
+        <dd>Each game inside a win streak adds an instrument layer; losing streaks strip the chords down to bare root and fifth.</dd>
+        <dt>Extra innings</dt>
+        <dd>A slowed, suspended "held breath" bar is appended after the game, before play moves on.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">Edit the games</h2>
+    <p class="section-intro">Swap in any team's week. Win/loss, streaks, run differential and tempo are all recalculated from these scores.</p>
+
+    <div class="team-name-row">
+      <label for="teamName">Team name</label>
+      <input type="text" id="teamName" value="Atlanta Braves">
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table class="editor-table">
+        <thead>
+          <tr>
+            <th>Date</th><th>Opponent</th><th>Runs for</th><th>Runs against</th><th>Extras</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="editorBody"></tbody>
+      </table>
+    </div>
+
+    <div class="editor-actions">
+      <button class="ghost-btn" id="addRowBtn">+ Add game</button>
+      <button class="regen-btn" id="applyBtn">Apply changes</button>
+      <button class="ghost-btn" id="loadExampleBtn">Load Braves Aug 7&ndash;12 example</button>
+    </div>
+  </section>
+
+  <footer>a rough sketch &mdash; synthesized in your browser, nothing uploaded or saved anywhere</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ======================================================================
+  // Default dataset: Atlanta Braves, Aug 7-12 2026
+  // ======================================================================
+  const DEFAULT_GAMES = [
+    { date:"Aug 7",  opp:"@ NYY",  rf:2, ra:3, extras:true  },
+    { date:"Aug 8",  opp:"@ NYY",  rf:4, ra:5, extras:false },
+    { date:"Aug 9",  opp:"@ NYY",  rf:2, ra:1, extras:true  },
+    { date:"Aug 10", opp:"vs NYM", rf:5, ra:8, extras:false },
+    { date:"Aug 11", opp:"vs NYM", rf:4, ra:0, extras:false },
+    { date:"Aug 12", opp:"vs NYM", rf:6, ra:3, extras:false },
+  ];
+
+  let games = DEFAULT_GAMES.map(g => ({...g}));
+  let teamName = "Atlanta Braves";
+  let settings = { tempoK: 9, streakThreshold: 2, seed: 7 };
+
+  // ======================================================================
+  // Music theory data (ported from the original Python prototype)
+  // ======================================================================
+  const CHORDS_MAJOR      = [[0,4,7],[5,9,12],[7,11,14],[0,4,7]];
+  const CHORDS_MINOR      = [[0,3,7],[5,8,12],[7,10,14],[0,3,7]];
+  const CHORDS_MINOR_DEEP = [[0,3,7],[8,12,15],[1,5,8],[0,3,7]];
+  const SCALE_MAJOR       = [0,2,4,5,7,9,11];
+  const SCALE_MINOR       = [0,2,3,5,7,8,10];
+  const SCALE_MINOR_DEEP  = [0,1,3,5,7,8,10];
+
+  function chordPool(g, threshold){
+    if (g.result === "W") return CHORDS_MAJOR;
+    return g.lossStreak >= threshold ? CHORDS_MINOR_DEEP : CHORDS_MINOR;
+  }
+  function scaleFor(g, threshold){
+    if (g.result === "W") return SCALE_MAJOR;
+    return g.lossStreak >= threshold ? SCALE_MINOR_DEEP : SCALE_MINOR;
+  }
+  function tempoFor(g, k){
+    return Math.max(60, Math.min(150, 68 + g.runDiff * k));
+  }
+  function freqOf(semitoneFromC4){
+    // C4 = MIDI 60; A4 = MIDI 69 = 440Hz
+    return 440 * Math.pow(2, (semitoneFromC4 - 9) / 12);
+  }
+
+  // seeded PRNG (mulberry32)
+  function makeRng(seed){
+    let a = seed >>> 0;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ======================================================================
+  // Derive result / streaks / run differential for each game
+  // ======================================================================
+  function deriveGames(list){
+    let winStreak = 0, lossStreak = 0;
+    return list.map(g => {
+      const result = g.rf > g.ra ? "W" : "L";
+      if (result === "W"){ winStreak++; lossStreak = 0; }
+      else { lossStreak++; winStreak = 0; }
+      return { ...g, result, winStreak, lossStreak, runDiff: Math.abs(g.rf - g.ra) };
+    });
+  }
+
+  // ======================================================================
+  // Build the full schedule: note events + game/measure ranges (seconds)
+  // ======================================================================
+  function buildSchedule(rawGames, settings){
+    const derived = deriveGames(rawGames);
+    const rng = makeRng(settings.seed);
+    const events = []; // {start,end,freq,type,gain,bus}
+    const ranges = [];  // per game, for scoreboard + scrub bar + HUD
+    let t = 0;
+    const C4 = 0; // we work in semitone offsets from C4 directly
+
+    derived.forEach((g, gi) => {
+      const pool = chordPool(g, settings.streakThreshold);
+      const scale = scaleFor(g, settings.streakThreshold);
+      const bpm = tempoFor(g, settings.tempoK);
+      const measureSeconds = (60 / bpm) * 4;
+      const gameStart = t;
+      const deep = g.result === "L" && g.lossStreak >= settings.streakThreshold;
+
+      let pos = Math.floor(rng() * scale.length);
+
+      for (let m = 0; m < 4; m++){
+        const chord = pool[m % pool.length];
+        const mstart = gameStart + m * measureSeconds;
+        const root = chord[0];
+
+        // bass
+        if (g.result === "L" && g.lossStreak >= settings.streakThreshold){
+          events.push({start:mstart, end:mstart+measureSeconds/2, semi:root-12, type:"bass", gain:0.5});
+        } else {
+          events.push({start:mstart, end:mstart+measureSeconds, semi:root-12, type:"bass", gain:0.62});
+        }
+
+        // pad (chord)
+        const padIntervals = (g.result === "W" || g.lossStreak === 0) ? chord : [chord[0], chord[2]];
+        const padGain = g.result === "W" ? 0.30 : 0.20;
+        padIntervals.forEach(iv => {
+          events.push({start:mstart, end:mstart+measureSeconds, semi:iv, type:"pad", gain:padGain});
+        });
+
+        // melody
+        const nNotes = Math.max(2, Math.min(8, g.rf));
+        const step = measureSeconds / nNotes;
+        const octaveShift = g.winStreak >= 2 ? 12 : 0;
+        for (let i = 0; i < nNotes; i++){
+          const choices = [-1,-1,0,1,1,2];
+          pos += choices[Math.floor(rng() * choices.length)];
+          pos = Math.max(0, Math.min(scale.length - 1, pos));
+          const pitch = scale[pos] + octaveShift;
+          const dur = step * 0.82;
+          const ns = mstart + i * step;
+          const vel = Math.min(0.55, 0.30 + g.rf * 0.018);
+          events.push({start:ns, end:ns+dur, semi:pitch, type:"mel", gain:vel});
+        }
+
+        // pad2: sustained layer while on any win streak
+        if (g.winStreak >= 1){
+          events.push({start:mstart, end:mstart+measureSeconds, semi:chord[1]+12, type:"pad2", gain:0.16});
+        }
+        // lead2: bright layer once win streak >= 2
+        if (g.winStreak >= 2){
+          events.push({start:mstart, end:mstart+measureSeconds, semi:chord[0]+12, type:"lead2", gain:0.18});
+        }
+      }
+
+      t = gameStart + 4 * measureSeconds;
+      let suspRange = null;
+
+      if (g.extras){
+        const suspBpm = Math.max(50, bpm * 0.7);
+        const suspMeasureSeconds = (60 / suspBpm) * 4;
+        const suspStart = t;
+        [0,5,7].forEach(iv => {
+          events.push({start:suspStart, end:suspStart+suspMeasureSeconds, semi:iv, type:"pad", gain:0.16});
+        });
+        events.push({start:suspStart, end:suspStart+suspMeasureSeconds, semi:-12, type:"bass", gain:0.30});
+        suspRange = { start:suspStart, end:suspStart+suspMeasureSeconds, bpm:suspBpm };
+        t = suspStart + suspMeasureSeconds;
+      }
+
+      ranges.push({
+        gi, date:g.date, opp:g.opp, rf:g.rf, ra:g.ra, result:g.result,
+        winStreak:g.winStreak, lossStreak:g.lossStreak, extras:g.extras,
+        deep, bpm, start:gameStart, end:gameStart + 4*measureSeconds,
+        suspRange
+      });
+    });
+
+    return { events, ranges, total: t, derived };
+  }
+
+  // ======================================================================
+  // Audio engine
+  // ======================================================================
+  let audioCtx = null;
+  let analyser = null;
+  let masterGain = null;
+  let activeNodes = [];
+  let playStartCtxTime = 0;
+  let playOffset = 0;
+  let isPlaying = false;
+  let rafId = null;
+  let schedule = buildSchedule(games, settings);
+
+  function ensureCtx(){
+    if (!audioCtx){
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.9;
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      masterGain.connect(analyser);
+      analyser.connect(audioCtx.destination);
+    }
+  }
+
+  function busFilterFor(type){
+    const f = audioCtx.createBiquadFilter();
+    if (type === "pad"){ f.type = "lowpass"; f.frequency.value = 2200; }
+    else if (type === "pad2"){ f.type = "lowpass"; f.frequency.value = 1500; }
+    else if (type === "lead2"){ f.type = "bandpass"; f.frequency.value = 950; f.Q.value = 1.1; }
+    else if (type === "bass"){ f.type = "lowpass"; f.frequency.value = 650; }
+    else { f.type = "lowpass"; f.frequency.value = 4200; }
+    return f;
+  }
+  function waveFor(type){
+    if (type === "bass") return "triangle";
+    if (type === "pad") return "sine";
+    if (type === "pad2") return "sawtooth";
+    if (type === "lead2") return "sawtooth";
+    return "triangle"; // melody
+  }
+
+  function scheduleNote(ev, baseTime){
+    const start = baseTime + ev.start;
+    const end = baseTime + ev.end;
+    const osc = audioCtx.createOscillator();
+    osc.type = waveFor(ev.type);
+    osc.frequency.value = freqOf(ev.semi + (ev.type === "pad" ? 0 : 0));
+
+    const gainNode = audioCtx.createGain();
+    const attack = Math.min(0.03, (end-start)*0.3);
+    const release = Math.min(0.12, (end-start)*0.3);
+    gainNode.gain.setValueAtTime(0, start);
+    gainNode.gain.linearRampToValueAtTime(ev.gain, start + attack);
+    const sustainEnd = Math.max(start+attack, end-release);
+    gainNode.gain.setValueAtTime(ev.gain, sustainEnd);
+    gainNode.gain.linearRampToValueAtTime(0, end);
+
+    const filt = busFilterFor(ev.type);
+    osc.connect(filt);
+    filt.connect(gainNode);
+    gainNode.connect(masterGain);
+
+    // a touch of detune/chorus on pads for warmth
+    if (ev.type === "pad" || ev.type === "pad2"){
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = osc.type;
+      osc2.frequency.value = osc.frequency.value;
+      osc2.detune.value = 6;
+      osc2.connect(filt);
+      osc2.start(start);
+      osc2.stop(end + 0.05);
+      activeNodes.push(osc2);
+    }
+
+    osc.start(start);
+    osc.stop(end + 0.05);
+    activeNodes.push(osc, gainNode, filt);
+  }
+
+  function stopAll(){
+    activeNodes.forEach(n => { try{ n.stop && n.stop(); }catch(e){} try{ n.disconnect && n.disconnect(); }catch(e){} });
+    activeNodes = [];
+  }
+
+  function playFrom(offsetSeconds){
+    ensureCtx();
+    stopAll();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const base = audioCtx.currentTime + 0.05;
+    schedule.events.forEach(ev => {
+      if (ev.end > offsetSeconds){
+        const shifted = { ...ev, start: Math.max(0, ev.start - offsetSeconds), end: ev.end - offsetSeconds };
+        scheduleNote(shifted, base);
+      }
+    });
+    playStartCtxTime = base;
+    playOffset = offsetSeconds;
+    isPlaying = true;
+    playBtn.textContent = "\u275A\u275A";
+    playBtn.setAttribute("aria-label","Pause");
+    tick();
+  }
+
+  function pause(){
+    const elapsed = getElapsed();
+    stopAll();
+    isPlaying = false;
+    playOffset = Math.min(elapsed, schedule.total);
+    playBtn.textContent = "\u25B6";
+    playBtn.setAttribute("aria-label","Play");
+    cancelAnimationFrame(rafId);
+    renderHUD(playOffset);
+    renderPlayhead(playOffset);
+  }
+
+  function getElapsed(){
+    if (!isPlaying) return playOffset;
+    return playOffset + (audioCtx.currentTime - playStartCtxTime);
+  }
+
+  // ======================================================================
+  // UI wiring
+  // ======================================================================
+  const playBtn = document.getElementById("playBtn");
+  const scrub = document.getElementById("scrub");
+  const playhead = document.getElementById("playhead");
+  const timeLabel = document.getElementById("timeLabel");
+  const board = document.getElementById("board");
+  const hudScore = document.getElementById("hudScore");
+  const hudMatchup = document.getElementById("hudMatchup");
+  const hudMode = document.getElementById("hudMode");
+  const hudTempo = document.getElementById("hudTempo");
+  const sens = document.getElementById("sens");
+  const sensVal = document.getElementById("sensVal");
+  const thresh = document.getElementById("thresh");
+  const threshVal = document.getElementById("threshVal");
+  const regenBtn = document.getElementById("regenBtn");
+  const editorBody = document.getElementById("editorBody");
+  const addRowBtn = document.getElementById("addRowBtn");
+  const applyBtn = document.getElementById("applyBtn");
+  const loadExampleBtn = document.getElementById("loadExampleBtn");
+  const teamNameInput = document.getElementById("teamName");
+  const subtitleTeam = document.getElementById("subtitleTeam");
+  const subtitleRange = document.getElementById("subtitleRange");
+
+  function fmtTime(s){
+    s = Math.max(0, s);
+    const m = Math.floor(s/60), sec = Math.floor(s%60);
+    return m + ":" + String(sec).padStart(2,"0");
+  }
+
+  function rebuildAll(keepPlayback){
+    schedule = buildSchedule(games, settings);
+    renderScrubSegments();
+    renderBoard();
+    if (!keepPlayback){
+      pause();
+      playOffset = 0;
+      renderPlayhead(0);
+      renderHUD(0);
+      timeLabel.textContent = fmtTime(0) + " / " + fmtTime(schedule.total);
+    }
+  }
+
+  function renderScrubSegments(){
+    scrub.querySelectorAll(".scrub-seg").forEach(n => n.remove());
+    const total = schedule.total || 1;
+    schedule.ranges.forEach(r => {
+      const seg = document.createElement("div");
+      seg.className = "scrub-seg " + (r.result === "W" ? "major" : (r.deep ? "deep" : "minor"));
+      seg.style.width = (((r.end - r.start) / total) * 100) + "%";
+      scrub.insertBefore(seg, playhead);
+      if (r.suspRange){
+        const seg2 = document.createElement("div");
+        seg2.className = "scrub-seg susp";
+        seg2.style.width = (((r.suspRange.end - r.suspRange.start) / total) * 100) + "%";
+        scrub.insertBefore(seg2, playhead);
+      }
+    });
+  }
+
+  function renderBoard(){
+    board.innerHTML = "";
+    schedule.ranges.forEach(r => {
+      const card = document.createElement("div");
+      card.className = "gcard " + (r.result === "W" ? "win" : "loss");
+      card.dataset.start = r.start;
+      card.innerHTML =
+        '<div class="gdate">' + r.date + (r.extras ? ' <span class="gextra">&middot; F/10</span>' : '') + '</div>' +
+        '<div class="gopp">' + r.opp + '</div>' +
+        '<div class="gscore">' + r.rf + '&ndash;' + r.ra + '</div>' +
+        '<div class="gtag">' + (r.result === "W" ? "W" : "L") + ' &middot; ' +
+          (r.result === "W" ? ("win streak " + r.winStreak) : ("loss streak " + r.lossStreak)) + '</div>';
+      card.addEventListener("click", () => { playFrom(r.start); });
+      board.appendChild(card);
+    });
+  }
+
+  function currentRange(elapsed){
+    for (const r of schedule.ranges){
+      if (elapsed >= r.start && elapsed < r.end) return { r, susp:false };
+      if (r.suspRange && elapsed >= r.suspRange.start && elapsed < r.suspRange.end) return { r, susp:true };
+    }
+    return schedule.ranges.length ? { r: schedule.ranges[schedule.ranges.length-1], susp:false } : null;
+  }
+
+  function renderHUD(elapsed){
+    const cur = currentRange(elapsed);
+    if (!cur){ hudScore.textContent = "\u2014"; hudMatchup.textContent="press play"; return; }
+    const r = cur.r;
+    hudScore.textContent = r.rf + "\u2013" + r.ra;
+    hudMatchup.textContent = r.date + " " + r.opp + (cur.susp ? " \u00b7 extra innings" : "");
+    hudMode.textContent = r.result === "W" ? "MAJOR" : (r.deep ? "DEEP MINOR" : "MINOR");
+    hudMode.className = "mode-pill " + (r.result === "W" ? "major" : "minor");
+    hudTempo.textContent = Math.round(cur.susp && r.suspRange ? r.suspRange.bpm : r.bpm) + " bpm";
+
+    board.querySelectorAll(".gcard").forEach(c => {
+      c.classList.toggle("active", Number(c.dataset.start) === r.start);
+    });
+  }
+
+  function renderPlayhead(elapsed){
+    const total = schedule.total || 1;
+    const pct = Math.max(0, Math.min(100, (elapsed/total)*100));
+    playhead.style.left = pct + "%";
+    scrub.setAttribute("aria-valuenow", Math.round(pct));
+    timeLabel.textContent = fmtTime(elapsed) + " / " + fmtTime(total);
+  }
+
+  // ---- visualizer ----
+  const canvas = document.getElementById("viz");
+  const ctx = canvas.getContext("2d");
+  let freqData = null;
+
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener("resize", resizeCanvas);
+
+  function drawFrame(elapsed){
+    resizeCanvas();
+    const w = canvas.getBoundingClientRect().width;
+    const h = canvas.getBoundingClientRect().height;
+    const cur = currentRange(elapsed);
+
+    let hue1 = 200, hue2 = 200, glow = 0.3, jitter = 0;
+    let bpm = 90;
+    if (cur){
+      const r = cur.r;
+      bpm = cur.susp && r.suspRange ? r.suspRange.bpm : r.bpm;
+      if (r.result === "W"){
+        const depth = Math.min(r.winStreak, 4);
+        hue1 = 165; hue2 = 42;
+        glow = 0.35 + depth*0.12;
+      } else {
+        const depth = Math.min(r.lossStreak, 4);
+        hue1 = 222; hue2 = 350;
+        glow = 0.22 - depth*0.02;
+        jitter = r.deep ? depth*1.6 : depth*0.5;
+      }
+      if (cur.susp){ jitter = 0; glow *= 0.5; }
+    }
+
+    // background gradient
+    const grad = ctx.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0, `hsl(${hue1} 45% 10%)`);
+    grad.addColorStop(1, `hsl(${hue2} 40% 6%)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,w,h);
+
+    // beat pulse
+    const beatLen = 60/bpm;
+    const phase = ((elapsed % beatLen) / beatLen);
+    const pulse = Math.pow(1 - phase, 2);
+    const cx = w/2, cy = h/2;
+    const baseR = Math.min(w,h) * 0.22;
+
+    for (let i = 3; i >= 0; i--){
+      const rr = baseR * (1 + i*0.33) * (1 + pulse*0.12);
+      ctx.beginPath();
+      ctx.arc(cx + (Math.random()-0.5)*jitter, cy + (Math.random()-0.5)*jitter, Math.max(4,rr), 0, Math.PI*2);
+      ctx.strokeStyle = `hsla(${hue1} 70% 60% / ${glow * (0.5 - i*0.1)})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // analyser bars across the bottom
+    if (analyser){
+      if (!freqData) freqData = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(freqData);
+      const bars = 48;
+      const bw = w / bars;
+      for (let i=0;i<bars;i++){
+        const idx = Math.floor(i * (freqData.length/bars));
+        const v = freqData[idx]/255;
+        const bh = v * h * 0.32;
+        ctx.fillStyle = `hsla(${hue2} 75% 60% / ${0.55})`;
+        ctx.fillRect(i*bw+1, h-bh, bw-2, bh);
+      }
+    }
+  }
+
+  function tick(){
+    const elapsed = getElapsed();
+    renderPlayhead(elapsed);
+    renderHUD(elapsed);
+    drawFrame(elapsed);
+    if (elapsed >= schedule.total){
+      pause();
+      playOffset = 0;
+      renderPlayhead(0);
+      renderHUD(0);
+      return;
+    }
+    if (isPlaying) rafId = requestAnimationFrame(tick);
+  }
+
+  // idle preview frame even when paused
+  function idleDraw(){
+    drawFrame(playOffset);
+    if (!isPlaying) requestAnimationFrame(idleDraw);
+  }
+
+  playBtn.addEventListener("click", () => {
+    if (isPlaying) pause();
+    else playFrom(playOffset >= schedule.total ? 0 : playOffset);
+  });
+
+  function seekFromClientX(clientX){
+    const rect = scrub.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (clientX - rect.left)/rect.width));
+    const t = frac * schedule.total;
+    playFrom(t);
+  }
+  scrub.addEventListener("click", e => seekFromClientX(e.clientX));
+  scrub.addEventListener("keydown", e => {
+    const total = schedule.total || 1;
+    if (e.key === "ArrowRight") playFrom(Math.min(total, getElapsed()+5));
+    if (e.key === "ArrowLeft") playFrom(Math.max(0, getElapsed()-5));
+  });
+
+  sens.addEventListener("input", () => {
+    settings.tempoK = Number(sens.value);
+    sensVal.textContent = sens.value;
+    rebuildAll(false);
+  });
+  thresh.addEventListener("input", () => {
+    settings.streakThreshold = Number(thresh.value);
+    threshVal.textContent = thresh.value;
+    rebuildAll(false);
+  });
+  regenBtn.addEventListener("click", () => {
+    settings.seed = Math.floor(Math.random()*100000);
+    rebuildAll(false);
+  });
+
+  // ---- editor ----
+  function renderEditor(){
+    editorBody.innerHTML = "";
+    games.forEach((g, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td class="row-date"><input type="text" id="g' + i + '-date" value="' + g.date + '"></td>' +
+        '<td class="row-opp"><input type="text" id="g' + i + '-opp" value="' + g.opp + '"></td>' +
+        '<td><input type="number" id="g' + i + '-rf" value="' + g.rf + '" min="0"></td>' +
+        '<td><input type="number" id="g' + i + '-ra" value="' + g.ra + '" min="0"></td>' +
+        '<td class="extras-cell"><input type="checkbox" id="g' + i + '-ex" ' + (g.extras ? "checked":"") + '></td>' +
+        '<td><button class="rm-btn" aria-label="Remove game" data-idx="' + i + '">&times;</button></td>';
+      editorBody.appendChild(tr);
+    });
+    editorBody.querySelectorAll(".rm-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.idx);
+        games.splice(idx,1);
+        renderEditor();
+      });
+    });
+  }
+
+  function readEditorIntoGames(){
+    games = games.map((g,i) => ({
+      date: document.getElementById("g"+i+"-date").value || g.date,
+      opp: document.getElementById("g"+i+"-opp").value || g.opp,
+      rf: Number(document.getElementById("g"+i+"-rf").value) || 0,
+      ra: Number(document.getElementById("g"+i+"-ra").value) || 0,
+      extras: document.getElementById("g"+i+"-ex").checked,
+    }));
+    teamName = teamNameInput.value || teamName;
+    subtitleTeam.textContent = teamName;
+    if (games.length){
+      subtitleRange.textContent = games[0].date + "\u2013" + games[games.length-1].date;
+    }
+  }
+
+  addRowBtn.addEventListener("click", () => {
+    games.push({ date:"", opp:"", rf:0, ra:0, extras:false });
+    renderEditor();
+  });
+  applyBtn.addEventListener("click", () => {
+    readEditorIntoGames();
+    rebuildAll(false);
+  });
+  loadExampleBtn.addEventListener("click", () => {
+    games = DEFAULT_GAMES.map(g => ({...g}));
+    teamName = "Atlanta Braves";
+    teamNameInput.value = teamName;
+    subtitleTeam.textContent = teamName;
+    subtitleRange.textContent = "Aug 7\u201312, 2026";
+    renderEditor();
+    rebuildAll(false);
+  });
+
+  // ======================================================================
+  // Init
+  // ======================================================================
+  renderEditor();
+  rebuildAll(false);
+  requestAnimationFrame(idleDraw);
+
+})();
+</script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
